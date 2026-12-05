@@ -146,7 +146,7 @@ auto random_sample_density_blue_noise(
                     cloud_tree_params);
                 assert(number_of_neighbors == neighbors.size());
 #else
-                cloud_tree->index_
+                (void)cloud_tree->index_
                     ->radiusSearch(current.data(), rmax_squared, neighbors, cloud_tree_params);
 #endif
 

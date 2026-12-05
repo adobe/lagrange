@@ -33,12 +33,13 @@ option(GLFW_BUILD_TESTS "Build the GLFW test programs" OFF)
 option(GLFW_BUILD_DOCS "Build the GLFW documentation" OFF)
 option(GLFW_INSTALL "Generate installation target" OFF)
 option(GLFW_VULKAN_STATIC "Use the Vulkan loader statically linked into application" OFF)
+option(GLFW_BUILD_WAYLAND "Build support for Wayland" OFF)
 
 include(CPM)
 CPMAddPackage(
     NAME glfw
     GITHUB_REPOSITORY glfw/glfw
-    GIT_TAG 3.3.6
+    GIT_TAG d9d6f0f1f967807ffade6598ea9a631ebaf37a56 # 3.5.1
 )
 
 add_library(glfw::glfw ALIAS glfw)

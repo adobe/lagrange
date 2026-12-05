@@ -21,4 +21,5 @@ the component produces a compile-time error that names the required target.
 - Common interface: [GeodesicEngine](@ref lagrange::geodesic::GeodesicEngine).
 - Single-source and point-to-point geodesic distances: [SingleSourceGeodesicOptions](@ref lagrange::geodesic::SingleSourceGeodesicOptions), [PointToPointGeodesicOptions](@ref lagrange::geodesic::PointToPointGeodesicOptions).
 - Surface path extraction: [PointToPointGeodesicPathOptions](@ref lagrange::geodesic::PointToPointGeodesicPathOptions).
+- Multi-source geodesic distances (MMP only): [MultiSourceGeodesicOptions](@ref lagrange::geodesic::MultiSourceGeodesicOptions).
 - Algorithms: [GeodesicEngineDGPC](@ref lagrange::geodesic::GeodesicEngineDGPC), [GeodesicEngineHeat](@ref lagrange::geodesic::GeodesicEngineHeat), [GeodesicEngineMMP](@ref lagrange::geodesic::GeodesicEngineMMP), [GeodesicEngineFlip](@ref lagrange::geodesic::GeodesicEngineFlip).

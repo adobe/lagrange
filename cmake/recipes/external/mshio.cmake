@@ -19,7 +19,7 @@ include(CPM)
 CPMAddPackage(
     NAME mshio
     GITHUB_REPOSITORY qnzhou/MshIO
-    GIT_TAG v0.2.0
+    GIT_TAG 529457fc3f641f7452b63b6aa2fb1774866fa5e3 # v0.3.0
 )
 
 set_target_properties(mshio PROPERTIES FOLDER third_party)

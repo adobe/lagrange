@@ -19,5 +19,5 @@ include(CPM)
 CPMAddPackage(
     NAME tracy
     GITHUB_REPOSITORY wolfpld/tracy
-    GIT_TAG v0.10
+    GIT_TAG 30997d5ca6bb632cc10807a1da8a6d3de0aeeb3c # v0.14.1
 )

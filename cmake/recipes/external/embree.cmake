@@ -126,14 +126,6 @@ function(embree_import_target)
         # TODO: Remove when https://github.com/RenderKit/embree/pull/633 is merged
         set(EMBREE_PATCHES PATCHES embree4.patch)
     endif()
-    if(LAGRANGE_WITH_EMBREE_3)
-        set(CMAKE_POLICY_VERSION_MINIMUM 3.5)
-        set(EMBREE_VERSION v3.13.5)
-        # Patch for emscripten compatibility. Fix available upstream in Embree 4+.
-        # https://github.com/RenderKit/embree/pull/365
-        # https://github.com/RenderKit/embree/issues/486
-        set(EMBREE_PATCHES PATCHES embree3.patch)
-    endif()
     CPMAddPackage(
         NAME embree
         GITHUB_REPOSITORY RenderKit/embree

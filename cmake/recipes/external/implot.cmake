@@ -19,7 +19,7 @@ include(CPM)
 CPMAddPackage(
     NAME implot
     GITHUB_REPOSITORY epezent/implot
-    GIT_TAG d65a2bef53d32502407de3a4be80f191e2f412d7 # post-v1.0, includes imgui 1.92.8 AddRect signature fix (#703)
+    GIT_TAG 819f200639455a58b6b3d4156b70e4271aeb2d00 # v1.1
 )
 
 add_library(implot STATIC)

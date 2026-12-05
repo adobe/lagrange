@@ -19,7 +19,7 @@ include(CPM)
 CPMAddPackage(
     NAME xatlas
     GITHUB_REPOSITORY jdumas/xatlas
-    GIT_TAG 3d2c0a44096feb59e20b05a8a399169f3829f210
+    GIT_TAG 52b7ce033a4273773732838ca5507265a85faab3
     DOWNLOAD_ONLY ON
 )
 

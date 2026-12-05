@@ -24,12 +24,7 @@ target_link_libraries(lagrange_raycasting
         fcbk::fcbk
 )
 
-if(LAGRANGE_WITH_EMBREE_3)
-    lagrange_find_package(embree 3 CONFIG REQUIRED)
-    target_compile_definitions(lagrange_raycasting PUBLIC LAGRANGE_WITH_EMBREE_3)
-else()
-    lagrange_find_package(embree 4 CONFIG REQUIRED)
-endif()
+lagrange_find_package(embree 4 CONFIG REQUIRED)
 target_link_libraries(lagrange_raycasting PUBLIC embree::embree)
 
 option(LAGRANGE_EMBREE_DEBUG "Perform error-checking when performing each single Embree call"  OFF)
@@ -51,6 +46,6 @@ if(LAGRANGE_EXAMPLES)
 endif()
 
 # 4. python binding
-if(LAGRANGE_MODULE_PYTHON)
+if(LAGRANGE_BINDINGS_PYTHON)
     add_subdirectory(python)
 endif()

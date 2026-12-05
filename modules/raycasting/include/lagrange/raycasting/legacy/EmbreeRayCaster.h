@@ -11,15 +11,9 @@
  */
 #pragma once
 
-#ifdef LAGRANGE_WITH_EMBREE_3
-    #include <embree3/rtcore.h>
-    #include <embree3/rtcore_geometry.h>
-    #include <embree3/rtcore_ray.h>
-#else
-    #include <embree4/rtcore.h>
-    #include <embree4/rtcore_geometry.h>
-    #include <embree4/rtcore_ray.h>
-#endif
+#include <embree4/rtcore.h>
+#include <embree4/rtcore_geometry.h>
+#include <embree4/rtcore_ray.h>
 
 #include <lagrange/common.h>
 #include <lagrange/legacy/inline.h>
@@ -484,13 +478,7 @@ public:
         for (int i = static_cast<int>(batch_size); i < 4; ++i) packet_mask[i] = 0;
 
         ensure_no_errors_internal();
-#ifdef LAGRANGE_WITH_EMBREE_3
-        RTCIntersectContext context;
-        rtcInitIntersectContext(&context);
-        rtcIntersect4(packet_mask.data(), m_embree_world_scene, &context, &embree_raypacket);
-#else
         rtcIntersect4(packet_mask.data(), m_embree_world_scene, &embree_raypacket);
-#endif
         ensure_no_errors_internal();
 
         uint32_t is_hits = 0;
@@ -596,13 +584,7 @@ public:
         for (int i = static_cast<int>(batch_size); i < 4; ++i) packet_mask[i] = 0;
 
         ensure_no_errors_internal();
-#ifdef LAGRANGE_WITH_EMBREE_3
-        RTCIntersectContext context;
-        rtcInitIntersectContext(&context);
-        rtcOccluded4(packet_mask.data(), m_embree_world_scene, &context, &embree_raypacket);
-#else
         rtcOccluded4(packet_mask.data(), m_embree_world_scene, &embree_raypacket);
-#endif
         ensure_no_errors_internal();
 
         // If hit, the tfar field will be set to -inf.
@@ -650,13 +632,7 @@ public:
         embree_rayhit.ray.id = 0;
         embree_rayhit.ray.flags = 0;
         ensure_no_errors_internal();
-#ifdef LAGRANGE_WITH_EMBREE_3
-        RTCIntersectContext context;
-        rtcInitIntersectContext(&context);
-        rtcIntersect1(m_embree_world_scene, &context, &embree_rayhit);
-#else
         rtcIntersect1(m_embree_world_scene, &embree_rayhit);
-#endif
         ensure_no_errors_internal();
 
         if (embree_rayhit.hit.geomID != RTC_INVALID_GEOMETRY_ID) {
@@ -740,13 +716,7 @@ public:
         embree_ray.flags = 0;
 
         ensure_no_errors_internal();
-#ifdef LAGRANGE_WITH_EMBREE_3
-        RTCIntersectContext context;
-        rtcInitIntersectContext(&context);
-        rtcOccluded1(m_embree_world_scene, &context, &embree_ray);
-#else
         rtcOccluded1(m_embree_world_scene, &embree_ray);
-#endif
         ensure_no_errors_internal();
 
         // If hit, the tfar field will be set to -inf.

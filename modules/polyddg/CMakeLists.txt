@@ -23,11 +23,11 @@ if(LAGRANGE_UNIT_TESTS)
     add_subdirectory(tests)
 endif()
 
-#if(LAGRANGE_EXAMPLES)
-#    add_subdirectory(examples)
-#endif()
+if(LAGRANGE_EXAMPLES)
+    add_subdirectory(examples)
+endif()
 
 # 4. python binding
-if(LAGRANGE_MODULE_PYTHON)
+if(LAGRANGE_BINDINGS_PYTHON)
     add_subdirectory(python)
 endif()

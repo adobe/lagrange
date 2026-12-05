@@ -10,8 +10,6 @@
  * governing permissions and limitations under the License.
  */
 #include <lagrange/geodesic/GeodesicEngineDGPC.h>
-#include <lagrange/utils/assert.h>
-#include <Eigen/Geometry>
 
 #include <lagrange/Attribute.h>
 #include <lagrange/Logger.h>
@@ -23,13 +21,18 @@
 #include <lagrange/geodesic/api.h>
 #include <lagrange/internal/constants.h>
 #include <lagrange/internal/find_attribute_utils.h>
+#include <lagrange/utils/assert.h>
 #include <lagrange/utils/safe_cast.h>
 #include <lagrange/views.h>
 
 #include <Eigen/Core>
+#include <Eigen/Geometry>
 
+#include <algorithm>
+#include <array>
 #include <cmath>
 #include <exception>
+#include <functional>
 #include <limits>
 #include <list>
 #include <map>
@@ -37,9 +40,31 @@
 #include <vector>
 
 namespace lagrange::geodesic {
+namespace {
+
+// Kahan's rearrangement of Heron's formula returns four times the triangle area.
+double heron_area_stable(double a, double b, double c)
+{
+    std::array<double, 3> lengths = {a, b, c};
+    std::sort(lengths.begin(), lengths.end(), std::greater<double>());
+    a = lengths[0];
+    b = lengths[1];
+    c = lengths[2];
+    const double r = (a + (b + c)) * (c - (a - b)) * (c + (a - b)) * (a + (b - c));
+    return std::sqrt(std::max(0.0, r));
+}
+
+Eigen::Vector3d intrinsic_opposite_vertex(double base, double side_j, double side_k)
+{
+    const double x = 0.5 * (base + (side_j - side_k) * (side_j + side_k) / base);
+    const double y = heron_area_stable(base, side_j, side_k) / (2 * base);
+    return {x, y, 0};
+}
+
+} // namespace
 
 template <typename Scalar, typename Index>
-GeodesicEngineDGPC<Scalar, Index>::GeodesicEngineDGPC(Mesh& mesh)
+GeodesicEngineDGPC<Scalar, Index>::GeodesicEngineDGPC(Mesh& mesh, const Options& options)
     : Super(mesh)
 {
     if (mesh.get_dimension() != 3) {
@@ -50,6 +75,41 @@ GeodesicEngineDGPC<Scalar, Index>::GeodesicEngineDGPC(Mesh& mesh)
     }
     mesh.initialize_edges();
     m_facet_normal_attr_id = compute_facet_normal(mesh);
+    if (!options.mollification.has_value()) return;
+
+    const double margin = options.mollification.value();
+    la_runtime_assert(
+        std::isfinite(margin) && margin >= 0,
+        "The mollification margin must be finite and nonnegative.");
+    const auto vertices = vertex_view(mesh);
+    auto edge_length = [&](Index a, Index b) {
+        return (vertices.row(a).template cast<double>() - vertices.row(b).template cast<double>())
+            .norm();
+    };
+    double delta = margin;
+    if (options.relative && margin > 0 && mesh.get_num_edges() > 0) {
+        double sum = 0;
+        for (Index e = 0; e < mesh.get_num_edges(); ++e) {
+            const auto v = mesh.get_edge_vertices(e);
+            sum += edge_length(v[0], v[1]);
+        }
+        la_runtime_assert(
+            sum > 0,
+            "Relative mollification requires a positive mean edge length. Use an absolute margin.");
+        delta *= sum / mesh.get_num_edges();
+    }
+    for (Index f = 0; f < mesh.get_num_facets(); ++f) {
+        const auto v = mesh.get_facet_vertices(f);
+        const std::array<double, 3> lengths = {
+            edge_length(v[0], v[1]),
+            edge_length(v[1], v[2]),
+            edge_length(v[2], v[0])};
+        for (size_t i = 0; i < 3; ++i) {
+            m_mollification_epsilon = std::max(
+                m_mollification_epsilon,
+                lengths[i] - lengths[(i + 1) % 3] - lengths[(i + 2) % 3] + delta);
+        }
+    }
 }
 
 template <typename Scalar, typename Index>
@@ -85,42 +145,56 @@ SingleSourceGeodesicResult GeodesicEngineDGPC<Scalar, Index>::single_source_geod
     auto comp = [](const Entry& e1, const Entry& e2) { return e1.second > e2.second; };
     std::priority_queue<Entry, std::vector<Entry>, decltype(comp)> Q(comp);
 
-    auto initialize_from_facet = [&]() {
-        const HighResVector seed_normal =
-            normals.row(options.source_facet_id).template cast<HighResScalar>();
-        ref_dir_hr = ref_dir_hr - ref_dir_hr.dot(seed_normal) * seed_normal;
-        if (ref_dir_hr.norm() < EPS) {
-            // The user specifies a ref direction that is parallel to the
-            // normal.  Using the secondary reference direction.
-            logger().warn("ref_dir is parallel to the seed facet normal. Using second_ref_dir.");
-            ref_dir_hr << options.second_ref_dir[0], options.second_ref_dir[1],
-                options.second_ref_dir[2];
-            ref_dir_hr = ref_dir_hr - ref_dir_hr.dot(seed_normal) * seed_normal;
-            la_runtime_assert(
-                ref_dir_hr.norm() > EPS,
-                "Both ref_dir and second_ref_dir are parallel to the seed facet normal.");
-        }
-        ref_dir_hr.stableNormalize();
+    const auto seed_facet = facets.row(options.source_facet_id);
+    std::array<HighResVector, 3> seed_positions;
+    for (Index i = 0; i < 3; ++i) {
+        seed_positions[i] = vertices.row(seed_facet[i]).template cast<HighResScalar>();
+    }
+    const HighResVector seed_normal =
+        normals.row(options.source_facet_id).template cast<HighResScalar>();
+    ref_dir_hr -= ref_dir_hr.dot(seed_normal) * seed_normal;
+    if (ref_dir_hr.norm() < EPS) {
+        logger().warn("ref_dir is parallel to the seed facet normal. Using second_ref_dir.");
+        ref_dir_hr << options.second_ref_dir[0], options.second_ref_dir[1],
+            options.second_ref_dir[2];
+        ref_dir_hr -= ref_dir_hr.dot(seed_normal) * seed_normal;
+        la_runtime_assert(
+            ref_dir_hr.norm() > EPS,
+            "Both ref_dir and second_ref_dir are parallel to the seed facet normal.");
+    }
+    ref_dir_hr.stableNormalize();
 
-        const Index i0 = facets(options.source_facet_id, 0);
-        const Index i1 = facets(options.source_facet_id, 1);
-        const Index i2 = facets(options.source_facet_id, 2);
-        const HighResVector v0 = vertices.row(i0).template cast<HighResScalar>();
-        const HighResVector v1 = vertices.row(i1).template cast<HighResScalar>();
-        const HighResVector v2 = vertices.row(i2).template cast<HighResScalar>();
-        HighResVector p = v0 * bc[0] + v1 * bc[1] + v2 * bc[2];
-
-        geodesic_distance(i0, 0) = (p - v0).norm();
-        geodesic_distance(i1, 0) = (p - v1).norm();
-        geodesic_distance(i2, 0) = (p - v2).norm();
-        theta(i0, 0) = atan2(ref_dir_hr.cross(v0 - p).dot(seed_normal), ref_dir_hr.dot(v0 - p));
-        theta(i1, 0) = atan2(ref_dir_hr.cross(v1 - p).dot(seed_normal), ref_dir_hr.dot(v1 - p));
-        theta(i2, 0) = atan2(ref_dir_hr.cross(v2 - p).dot(seed_normal), ref_dir_hr.dot(v2 - p));
-        Q.push({i0, geodesic_distance(i0, 0)});
-        Q.push({i1, geodesic_distance(i1, 0)});
-        Q.push({i2, geodesic_distance(i2, 0)});
+    HighResVector angle_normal = seed_normal;
+    if (m_mollification_epsilon > 0) {
+        const HighResVector axis = (seed_positions[1] - seed_positions[0]).normalized();
+        const HighResVector transverse = seed_normal.cross(axis);
+        ref_dir_hr = HighResVector(ref_dir_hr.dot(axis), ref_dir_hr.dot(transverse), 0);
+        if (ref_dir_hr.squaredNorm() == 0) ref_dir_hr = HighResVector::UnitX();
+        const double l01 = (seed_positions[1] - seed_positions[0]).norm() + m_mollification_epsilon;
+        const double l02 = (seed_positions[2] - seed_positions[0]).norm() + m_mollification_epsilon;
+        const double l12 = (seed_positions[2] - seed_positions[1]).norm() + m_mollification_epsilon;
+        seed_positions[0].setZero();
+        seed_positions[1] = HighResVector(l01, 0, 0);
+        seed_positions[2] = intrinsic_opposite_vertex(l01, l02, l12);
+        angle_normal = HighResVector::UnitZ();
+    }
+    auto seed_polar_angle = [&](const HighResVector& ray) {
+        return atan2(ref_dir_hr.cross(ray).dot(angle_normal), ref_dir_hr.dot(ray));
     };
-    auto initialize_from_vertex = [&](Index seed_vertex_id) {
+
+    auto initialize_from_facet = [&]() {
+        const HighResVector p =
+            seed_positions[0] * bc[0] + seed_positions[1] * bc[1] + seed_positions[2] * bc[2];
+        for (Index i = 0; i < 3; ++i) {
+            const HighResVector ray = seed_positions[i] - p;
+            const Index v = seed_facet[i];
+            geodesic_distance(v, 0) = ray.norm();
+            theta(v, 0) = seed_polar_angle(ray);
+            Q.push({v, geodesic_distance(v, 0)});
+        }
+    };
+    auto initialize_from_vertex = [&](Index seed_corner) {
+        const Index seed_vertex_id = seed_facet[seed_corner];
         std::vector<Index> one_ring;
         this->mesh().foreach_facet_around_vertex(seed_vertex_id, [&](Index fi) {
             one_ring.push_back(fi);
@@ -143,13 +217,9 @@ SingleSourceGeodesicResult GeodesicEngineDGPC<Scalar, Index>::single_source_geod
         }
         // Chain one ring vertices together.
         // TODO: handle non-manifold vertices.
-        // TODO: Can we use get_clockwise_corner_around_vertex() here?
         std::list<Index> one_ring_chain;
-        const auto seed_facet = facets.row(options.source_facet_id);
-        Index start_vertex_id = seed_facet[0];
-        if (seed_vertex_id == seed_facet[0]) {
-            start_vertex_id = seed_facet[1];
-        }
+        const Index start_corner = seed_corner == 0 ? 1 : 0;
+        const Index start_vertex_id = seed_facet[start_corner];
         la_runtime_assert(start_vertex_id != seed_vertex_id);
 
         one_ring_chain.push_back(start_vertex_id);
@@ -164,7 +234,9 @@ SingleSourceGeodesicResult GeodesicEngineDGPC<Scalar, Index>::single_source_geod
             itr = prev_vertex.find(one_ring_chain.front());
         }
         la_runtime_assert(one_ring_chain.size() >= 2);
-        bool on_boundary = next_vertex[one_ring_chain.back()] != one_ring_chain.front();
+        const auto next = next_vertex.find(one_ring_chain.back());
+        const bool on_boundary =
+            next == next_vertex.end() || next->second != one_ring_chain.front();
         const Index one_ring_size = safe_cast<Index>(one_ring_chain.size());
         Index start_vertex_local_id = 0;
         std::vector<HighResVector> one_ring_vertices;
@@ -179,23 +251,6 @@ SingleSourceGeodesicResult GeodesicEngineDGPC<Scalar, Index>::single_source_geod
             }
         }
 
-        const HighResVector start_vertex = one_ring_vertices[start_vertex_local_id];
-        const HighResVector seed_normal =
-            normals.row(options.source_facet_id).template cast<HighResScalar>();
-
-        ref_dir_hr = ref_dir_hr - ref_dir_hr.dot(seed_normal) * seed_normal;
-        if (ref_dir_hr.norm() < EPS) {
-            // The user specifies a ref direction that is parallel to the
-            // normal.  Sigh...  Guess a good tangent direction instead...
-            if (std::abs(seed_normal[0]) < std::abs(seed_normal[1])) {
-                ref_dir_hr = seed_normal.cross(HighResVector({1.0, 0.0, 0.0}));
-            } else {
-                ref_dir_hr = seed_normal.cross(HighResVector({0.0, 1.0, 0.0}));
-            }
-        } else {
-            ref_dir_hr.normalize();
-        }
-
         const HighResVector p = vertices.row(seed_vertex_id).template cast<HighResScalar>();
         std::vector<HighResScalar> angles(one_ring_size, 0);
         HighResScalar total_angle = 0.0;
@@ -203,7 +258,14 @@ SingleSourceGeodesicResult GeodesicEngineDGPC<Scalar, Index>::single_source_geod
             const HighResVector e_curr = one_ring_vertices[i] - p;
             const HighResVector e_next = one_ring_vertices[(i + 1) % one_ring_size] - p;
             if (i != one_ring_size - 1 || !on_boundary) {
-                angles[i] = atan2(e_curr.cross(e_next).norm(), e_curr.dot(e_next));
+                if (m_mollification_epsilon > 0) {
+                    const double a = e_curr.norm() + m_mollification_epsilon;
+                    const double b = e_next.norm() + m_mollification_epsilon;
+                    const double c = (e_next - e_curr).norm() + m_mollification_epsilon;
+                    angles[i] = atan2(heron_area_stable(a, b, c), a * a + b * b - c * c);
+                } else {
+                    angles[i] = atan2(e_curr.cross(e_next).norm(), e_curr.dot(e_next));
+                }
                 la_runtime_assert(angles[i] >= 0.0);
                 total_angle += angles[i];
             }
@@ -215,22 +277,18 @@ SingleSourceGeodesicResult GeodesicEngineDGPC<Scalar, Index>::single_source_geod
             }
         }
 
-        HighResScalar start_vertex_theta = atan2(
-            ref_dir_hr.cross(start_vertex - p).dot(seed_normal),
-            ref_dir_hr.dot(start_vertex - p));
+        const HighResScalar start_vertex_theta =
+            seed_polar_angle(seed_positions[start_corner] - seed_positions[seed_corner]);
         la_runtime_assert(std::isfinite(start_vertex_theta));
         HighResScalar angle_cumu = start_vertex_theta;
         for (Index i = 0; i < start_vertex_local_id; i++) {
             angle_cumu -= angles[i];
         }
         for (Index i = 0; i < one_ring_size; i++) {
-            if (angle_cumu > lagrange::internal::pi) {
-                angle_cumu -= 2 * lagrange::internal::pi;
-            } else if (angle_cumu < -lagrange::internal::pi) {
-                angle_cumu += 2 * lagrange::internal::pi;
-            }
+            angle_cumu = std::remainder(angle_cumu, 2 * lagrange::internal::pi);
 
-            geodesic_distance(one_ring_indices[i], 0) = (one_ring_vertices[i] - p).norm();
+            geodesic_distance(one_ring_indices[i], 0) =
+                (one_ring_vertices[i] - p).norm() + m_mollification_epsilon;
             la_runtime_assert(std::isfinite(angle_cumu));
             theta(one_ring_indices[i], 0) = angle_cumu;
             angle_cumu += angles[i];
@@ -242,38 +300,27 @@ SingleSourceGeodesicResult GeodesicEngineDGPC<Scalar, Index>::single_source_geod
         theta(seed_vertex_id, 0) = 0.0;
     };
 
-    auto heron_area_stable =
-        [](HighResScalar e0, HighResScalar e1, HighResScalar e2) -> HighResScalar {
-        HighResScalar a, b, c;
-        if (e0 > e2) {
-            a = e0;
-            b = e1;
-        } else {
-            a = e1;
-            b = e0;
-        }
-        c = e2;
-        HighResScalar r = (a + (b + c)) * (c - (a - b)) * (c + (a - b)) * (a + (b - c));
-        if (r < 0.0) {
-            return 0;
-        }
-        return sqrt(r);
-    };
-
-    auto try_compute_dgpc =
-        [&vertices, &geodesic_distance, radius, EPS, INVALID, &theta, &heron_area_stable](
-            Index vi,
-            Index vj,
-            Index vk) -> bool {
+    auto try_compute_dgpc = [this, &vertices, &geodesic_distance, radius, EPS, INVALID, &theta](
+                                Index vi,
+                                Index vj,
+                                Index vk) -> bool {
         const HighResScalar Uj = geodesic_distance(vj, 0);
         const HighResScalar Uk = geodesic_distance(vk, 0);
         if (Uj == INVALID || Uk == INVALID) {
             return false;
         }
 
-        const HighResVector pi = vertices.row(vi).template cast<HighResScalar>();
-        const HighResVector pj = vertices.row(vj).template cast<HighResScalar>();
-        const HighResVector pk = vertices.row(vk).template cast<HighResScalar>();
+        HighResVector pi = vertices.row(vi).template cast<HighResScalar>();
+        HighResVector pj = vertices.row(vj).template cast<HighResScalar>();
+        HighResVector pk = vertices.row(vk).template cast<HighResScalar>();
+        if (m_mollification_epsilon > 0) {
+            const double base = (pk - pj).norm() + m_mollification_epsilon;
+            const double side_j = (pi - pj).norm() + m_mollification_epsilon;
+            const double side_k = (pi - pk).norm() + m_mollification_epsilon;
+            pi = intrinsic_opposite_vertex(base, side_j, side_k);
+            pj.setZero();
+            pk = HighResVector(base, 0, 0);
+        }
 
         const HighResVector ekj = pk - pj;
         const HighResScalar lkj = ekj.norm();
@@ -283,8 +330,8 @@ SingleSourceGeodesicResult GeodesicEngineDGPC<Scalar, Index>::single_source_geod
         const HighResVector ej = pj - pi;
         const HighResVector ek = pk - pi;
         const HighResScalar A = ej.cross(ek).norm();
-        const HighResScalar xj = A * (lkj * lkj + Uk * Uk - Uj * Uj) + ek.dot(ekj) * H;
-        const HighResScalar xk = A * (lkj * lkj + Uj * Uj - Uk * Uk) - ej.dot(ekj) * H;
+        const HighResScalar xj = A * (lkj * lkj + (Uk - Uj) * (Uk + Uj)) + ek.dot(ekj) * H;
+        const HighResScalar xk = A * (lkj * lkj + (Uj - Uk) * (Uj + Uk)) - ej.dot(ekj) * H;
         const HighResScalar dijk_through_j = Uj + ej.norm();
         const HighResScalar dijk_through_k = Uk + ek.norm();
         HighResScalar alpha = -1;
@@ -354,8 +401,7 @@ SingleSourceGeodesicResult GeodesicEngineDGPC<Scalar, Index>::single_source_geod
 
     int min_index, max_index;
     if (bc.maxCoeff(&max_index) > 1.0 - EPS) {
-        Index seed_vertex_id = facets(options.source_facet_id, max_index);
-        initialize_from_vertex(seed_vertex_id);
+        initialize_from_vertex(safe_cast<Index>(max_index));
     } else if (bc.minCoeff(&min_index) < EPS) {
         // Seed point is either very close to an edge or outside of the
         // triangle.  Modify the point so it is inside of the face.

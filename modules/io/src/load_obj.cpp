@@ -38,7 +38,6 @@
 #include <lagrange/utils/safe_cast.h>
 #include <lagrange/utils/strings.h>
 
-#include <tiny_gltf.h>
 #include <numeric>
 
 // clang-format off

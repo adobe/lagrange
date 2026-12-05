@@ -12,6 +12,7 @@
 #pragma once
 
 #include <lagrange/api.h>
+#include <lagrange/utils/function_ref.h>
 
 namespace lagrange {
 
@@ -27,6 +28,17 @@ LA_CORE_API void enable_fpe();
 /// Disable previously-enabled fpe.
 ///
 LA_CORE_API void disable_fpe();
+
+///
+/// Run a function with floating-point exceptions enabled, including on the TBB worker threads it
+/// uses, then restore the previous floating-point environment (also if the function throws).
+///
+/// Unlike calling enable_fpe() and disable_fpe() around the code, the traps do not leak into TBB
+/// tasks run after this call, and traps that were already enabled stay enabled.
+///
+/// @param[in]  func  Function to run with floating-point exceptions enabled.
+///
+LA_CORE_API void with_fpe(function_ref<void()> func);
 
 /// @}
 

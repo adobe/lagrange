@@ -62,8 +62,8 @@ LA_SCENE_API std::string to_string(const ImageExperimental& image, size_t indent
 ///
 /// Convert a texture info object to a string representation.
 ///
-/// @param[in]  texture  Texture to convert.
-/// @param[in]  indent   Indentation level.
+/// @param[in]  texture_info  Texture info to convert.
+/// @param[in]  indent        Indentation level.
 ///
 /// @return     A string representation of the texture info.
 ///

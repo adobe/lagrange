@@ -17,6 +17,7 @@ set_target_properties(lagrange_io PROPERTIES POSITION_INDEPENDENT_CODE ON)
 lagrange_include_modules(core fs scene image_io serialization2)
 include(tinyobjloader)
 include(tinygltf)
+include(stb)
 include(libigl) # TODO: remove libigl later
 include(mshio)
 lagrange_find_package(happly REQUIRED)
@@ -34,6 +35,8 @@ target_link_libraries(lagrange_io
         lagrange::serialization2
         lagrange::image_io
         tinygltf::tinygltf
+        stb::image
+        stb::image_write
         ufbx::ufbx
         mshio::mshio
         pcdio::pcdio
@@ -55,7 +58,7 @@ if(LAGRANGE_EXAMPLES)
     add_subdirectory(examples)
 endif()
 
-if(LAGRANGE_MODULE_PYTHON)
+if(LAGRANGE_BINDINGS_PYTHON)
     add_subdirectory(python)
 endif()
 

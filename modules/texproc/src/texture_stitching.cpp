@@ -210,18 +210,20 @@ void texture_stitching(
 }
 
 // TODO: implement this weighted version.
-///
-/// Stitch the seams of a texture associated with a mesh.
-///
-/// @param[in]     mesh       Input mesh with UV attributes.
-/// @param[in,out] texture    Texture to stitch.
-/// @param[in]     weights    Weights for each texel (0 for fixed, 1 for free).
-/// @param[in]     options    Stitching options.
-///
-/// @tparam        Scalar     Mesh scalar type.
-/// @tparam        Index      Mesh index type.
-/// @tparam        ValueType  Texture value type.
-///
+//
+// Stitch the seams of a texture associated with a mesh.
+//
+// @param[in]     mesh       Input mesh with UV attributes.
+// @param[in,out] texture    Texture to stitch.
+//
+// @param[in]     weights    Weights for each texel (0 for fixed, 1 for free).
+// @param[in]     options    Stitching options.
+//
+// @tparam        Scalar     Mesh scalar type.
+// @tparam        Index      Mesh index type.
+//
+// @tparam        ValueType  Image value type.
+//
 // template <typename Scalar, typename Index, typename ValueType>
 // void texture_stitching(
 //     const SurfaceMesh<Scalar, Index>& mesh,

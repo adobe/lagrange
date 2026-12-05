@@ -19,9 +19,11 @@
 #include <lagrange/python/geodesic.h>
 
 #include <array>
+#include <optional>
 #include <string>
 #include <tuple>
 #include <variant>
+#include <vector>
 
 namespace nb = nanobind;
 using namespace nb::literals;
@@ -98,8 +100,29 @@ void populate_geodesic_module(nb::module_& m)
     };
 
     // DGPC engine
+    using DGPCOptions = GeodesicEngineDGPC<Scalar, Index>::Options;
     nb::class_<GeodesicEngineDGPC<Scalar, Index>> cls_dgpc(m, "GeodesicEngineDGPC");
-    cls_dgpc.def(nb::init<lagrange::SurfaceMesh<Scalar, Index>&>())
+    cls_dgpc
+        .def(
+            "__init__",
+            [](GeodesicEngineDGPC<Scalar, Index>* self,
+               lagrange::SurfaceMesh<Scalar, Index>& mesh,
+               std::optional<double> mollification,
+               bool relative) {
+                DGPCOptions options;
+                options.mollification = mollification;
+                options.relative = relative;
+                new (self) GeodesicEngineDGPC<Scalar, Index>(mesh, options);
+            },
+            "mesh"_a,
+            "mollification"_a = DGPCOptions{}.mollification,
+            "relative"_a = DGPCOptions{}.relative,
+            nb::keep_alive<1, 2>(),
+            R"(Create a DGPC geodesic engine.
+
+:param mesh: The input triangle mesh.
+:param mollification: Triangle-inequality margin for intrinsic mollification. None disables mollification. Vertex positions and topology are unchanged.
+:param relative: Scale the margin by the mean edge length when True. Otherwise the margin is an absolute length.)")
         .def(
             "single_source_geodesic",
             [](GeodesicEngineDGPC<Scalar, Index>& self,
@@ -203,6 +226,30 @@ void populate_geodesic_module(nb::module_& m)
 :returns: The attribute ID of the computed geodesic distance attributes.)");
     def_point_to_point_geodesic(cls_mmp);
     def_point_to_point_geodesic_path(cls_mmp);
+    cls_mmp.def(
+        "multi_source_geodesic",
+        [](GeodesicEngineMMP<Scalar, Index>& self,
+           std::vector<Index> source_vertices,
+           double radius,
+           std::string_view output_geodesic_attribute_name) {
+            geodesic::MultiSourceGeodesicOptions options;
+            options.radius = radius;
+            options.output_geodesic_attribute_name = output_geodesic_attribute_name;
+            return self.multi_source_geodesic(source_vertices, options).geodesic_distance_id;
+        },
+        "source_vertices"_a,
+        "radius"_a = geodesic::MultiSourceGeodesicOptions().radius,
+        "output_geodesic_attribute_name"_a =
+            geodesic::MultiSourceGeodesicOptions().output_geodesic_attribute_name,
+        R"(Compute geodesic distances from a set of source vertices on the mesh.
+
+The distance at each vertex is the distance to the closest source vertex.
+
+:param source_vertices: Indices of the source vertices.
+:param radius: The maximum geodesic distance from the sources to consider. Negative value means no limit.
+:param output_geodesic_attribute_name: The name of the output attribute to store the geodesic distance.
+
+:returns: The attribute ID of the computed geodesic distance attribute.)");
 
     // Flip engine
     using FlipOptions = GeodesicEngineFlip<Scalar, Index>::Options;

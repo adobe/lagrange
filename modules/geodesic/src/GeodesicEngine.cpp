@@ -62,6 +62,16 @@ GeodesicPathResult<Scalar, Index> GeodesicEngine<Scalar, Index>::point_to_point_
         "or GeodesicEngineFlip for flip-based geodesic path computation.");
 }
 
+template <typename Scalar, typename Index>
+MultiSourceGeodesicResult GeodesicEngine<Scalar, Index>::multi_source_geodesic(
+    span<const Index> /*source_vertices*/,
+    const MultiSourceGeodesicOptions& /*options*/)
+{
+    throw Error(
+        "Multi-source geodesic computation is not supported by this engine. "
+        "Use GeodesicEngineMMP instead.");
+}
+
 #define LA_X_GeodesicEngine(_, Scalar, Index) template class GeodesicEngine<Scalar, Index>;
 LA_SURFACE_MESH_X(GeodesicEngine, 0)
 

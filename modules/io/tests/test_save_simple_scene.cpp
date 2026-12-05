@@ -118,3 +118,17 @@ TEST_CASE("save_simple_scene", "[io]")
         REQUIRE(total_loaded_instances == total_original_instances);
     }
 }
+
+TEST_CASE("glTF skips empty meshes without invalidating instance indices", "[io][gltf]")
+{
+    scene::SimpleScene32d3 input;
+    input.add_mesh(SurfaceMesh<double, uint32_t>());
+    const auto mesh_index = input.add_mesh(testing::create_test_cube<double, uint32_t>());
+    input.add_instance({mesh_index, scene::SimpleScene32d3::AffineTransform::Identity()});
+    std::stringstream stream;
+    io::save_simple_scene(stream, input, io::FileFormat::Gltf);
+    const auto output = io::load_simple_scene<scene::SimpleScene32d3>(stream);
+    REQUIRE(output.get_num_meshes() == 1);
+    REQUIRE(output.get_num_instances(0) == 1);
+    REQUIRE(output.get_mesh(0).get_num_vertices() == input.get_mesh(mesh_index).get_num_vertices());
+}

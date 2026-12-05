@@ -43,7 +43,7 @@ include(CPM)
 CPMAddPackage(
     NAME assimp
     GITHUB_REPOSITORY assimp/assimp
-    GIT_TAG v6.0.2
+    GIT_TAG 392a658f9c271be965271f45e7521a1b80ea4392 # v6.0.5
 
     PATCHES
         # Prevent Assimp from meddling with compiler flags in debug mode.

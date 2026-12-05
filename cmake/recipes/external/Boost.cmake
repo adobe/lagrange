@@ -93,15 +93,21 @@ endif()
 # Modern CMake target support was added in Boost 1.82.0
 # CMake support for boost::numeric_ublas was added in Boost 1.84.0
 
-# Windows ARM64 requires Boost 1.89.0 or newer for Boost.Context assembler support.
-include(CPM)
-CPMAddPackage(
-    NAME Boost
-    URL https://github.com/boostorg/boost/releases/download/boost-1.92.0/boost-1.92.0-cmake.tar.xz
-    URL_HASH SHA256=9bed76128d4e46755dbe818487788c6fceb6f72b378f4daa49b7e1e600d9088d
-    EXCLUDE_FROM_ALL ON
-    PATCHES ${BOOST_PATCHES}
-)
+block(PROPAGATE Boost_BINARY_DIR)
+    # Boost.Iostreams will unconditionally call find_package(...) even if we disable the zlib/bzip2/lzma/zstd.
+    # Let's make sure any system-lib pulled by those calls does not propagate to the rest of the project.
+    set(CMAKE_FIND_PACKAGE_TARGETS_GLOBAL OFF)
+
+    # Windows ARM64 requires Boost 1.89.0 or newer for Boost.Context assembler support.
+    include(CPM)
+    CPMAddPackage(
+        NAME Boost
+        URL https://github.com/boostorg/boost/releases/download/boost-1.92.0/boost-1.92.0-cmake.tar.xz
+        URL_HASH SHA256=9bed76128d4e46755dbe818487788c6fceb6f72b378f4daa49b7e1e600d9088d
+        EXCLUDE_FROM_ALL ON
+        PATCHES ${BOOST_PATCHES}
+    )
+endblock()
 
 # Due to MKL, we may require the release runtime (/MD) even when compiling in Debug mode.
 #

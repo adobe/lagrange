@@ -10,8 +10,10 @@
  * governing permissions and limitations under the License.
  */
 
+#include <lagrange/internal/constants.h>
 #include <lagrange/polyddg/DifferentialOperators.h>
 #include <lagrange/primitive/generate_torus.h>
+#include <lagrange/solver/eigen_solvers.h>
 #include <lagrange/testing/common.h>
 #include <lagrange/testing/create_test_mesh.h>
 #include <lagrange/triangulate_polygonal_facets.h>
@@ -712,13 +714,21 @@ TEST_CASE("DifferentialOperators", "[polyddg]")
                 std::vector<Eigen::Matrix<Scalar, 2, 2>> Ts;
                 mesh_ref.foreach_facet_around_edge(eid, [&](Index fid) {
                     Index f_size = mesh_ref.get_facet_size(fid);
-                    Eigen::Matrix<Scalar, 2, 2> R0, R1;
+                    Eigen::Matrix<Scalar, 2, 2> R0 = Eigen::Matrix<Scalar, 2, 2>::Zero();
+                    Eigen::Matrix<Scalar, 2, 2> R1 = Eigen::Matrix<Scalar, 2, 2>::Zero();
+                    bool found_v0 = false;
+                    bool found_v1 = false;
                     for (Index lv = 0; lv < f_size; ++lv) {
-                        if (mesh_ref.get_facet_vertex(fid, lv) == v0)
+                        if (mesh_ref.get_facet_vertex(fid, lv) == v0) {
                             R0 = ops_ref.levi_civita(fid, lv);
-                        else if (mesh_ref.get_facet_vertex(fid, lv) == v1)
+                            found_v0 = true;
+                        } else if (mesh_ref.get_facet_vertex(fid, lv) == v1) {
                             R1 = ops_ref.levi_civita(fid, lv);
+                            found_v1 = true;
+                        }
                     }
+                    REQUIRE(found_v0);
+                    REQUIRE(found_v1);
                     Ts.push_back(R1.transpose() * R0);
                 });
 
@@ -781,5 +791,94 @@ TEST_CASE("DifferentialOperators", "[polyddg]")
         {
             check_orthogonality(pyramid_mesh);
         }
+    }
+}
+
+TEST_CASE("DifferentialOperators: isospectral drums", "[polyddg]" LA_CORP_FLAG)
+{
+    using namespace lagrange;
+    using Scalar = double;
+    using Index = uint32_t;
+    using VectorX = Eigen::Matrix<Scalar, Eigen::Dynamic, 1>;
+
+    // Gordon-Webb-Wolpert drums (pair 7_3 of Buser, Conway, Doyle, Semmler 1994). All seven tiles
+    // carry mirror-image meshes, so transplantation makes the discrete spectra match exactly.
+    auto drum_1 = testing::load_surface_mesh<Scalar, Index>("corp/polyddg/isospectral_drum_1.obj");
+    auto drum_2 = testing::load_surface_mesh<Scalar, Index>("corp/polyddg/isospectral_drum_2.obj");
+    REQUIRE(drum_1.get_num_vertices() == drum_2.get_num_vertices());
+
+    constexpr size_t num_eigenvalues = 10;
+    constexpr Scalar regularization_weight = 1e-2;
+    auto compute_spectrum = [&](SurfaceMesh<Scalar, Index>& mesh, bool dirichlet) {
+        polyddg::DifferentialOperators<Scalar, Index> ops(mesh);
+        Eigen::SparseMatrix<Scalar> laplacian = ops.laplacian();
+        Eigen::SparseMatrix<Scalar> mass_matrix = ops.star0();
+        Scalar shift = 0;
+        if (dirichlet) {
+            mesh.initialize_edges();
+            std::vector<bool> is_boundary(mesh.get_num_vertices(), false);
+            for (Index e = 0; e < mesh.get_num_edges(); ++e) {
+                if (mesh.is_boundary_edge(e)) {
+                    for (Index v : mesh.get_edge_vertices(e)) is_boundary[v] = true;
+                }
+            }
+            using StorageIndex = typename Eigen::SparseMatrix<Scalar>::StorageIndex;
+            std::vector<Eigen::Triplet<Scalar>> triplets;
+            for (Index v = 0; v < mesh.get_num_vertices(); ++v) {
+                if (!is_boundary[v]) {
+                    triplets.emplace_back(
+                        static_cast<StorageIndex>(triplets.size()),
+                        static_cast<StorageIndex>(v),
+                        Scalar(1));
+                }
+            }
+            Eigen::SparseMatrix<Scalar> interior(
+                static_cast<Eigen::Index>(triplets.size()),
+                mesh.get_num_vertices());
+            interior.setFromTriplets(triplets.begin(), triplets.end());
+            laplacian = interior * laplacian * interior.transpose();
+            mass_matrix = interior * mass_matrix * interior.transpose();
+        } else {
+            // Shift-invert needs a non-singular Laplacian; a tiny shift would amplify round-off.
+            shift = regularization_weight;
+            laplacian += shift * mass_matrix;
+        }
+        auto result = solver::generalized_selfadjoint_eigen_smallest<Scalar>(
+            laplacian,
+            mass_matrix,
+            num_eigenvalues);
+        REQUIRE(result.is_successful());
+        VectorX eigenvalues = result.eigenvalues.array() - shift;
+        std::sort(eigenvalues.begin(), eigenvalues.end());
+        return eigenvalues;
+    };
+
+    auto check_isospectral = [&](const VectorX& spectrum_1, const VectorX& spectrum_2) {
+        REQUIRE(spectrum_1.size() == static_cast<Eigen::Index>(num_eigenvalues));
+        REQUIRE(spectrum_2.size() == static_cast<Eigen::Index>(num_eigenvalues));
+        for (Eigen::Index i = 0; i < spectrum_1.size(); ++i) {
+            REQUIRE_THAT(spectrum_2[i] - spectrum_1[i], Catch::Matchers::WithinAbs(0, 1e-8));
+        }
+    };
+
+    SECTION("dirichlet")
+    {
+        const VectorX spectrum_1 = compute_spectrum(drum_1, true);
+        const VectorX spectrum_2 = compute_spectrum(drum_2, true);
+        check_isospectral(spectrum_1, spectrum_2);
+
+        // sin(pi x) sin(2 pi y) - sin(2 pi x) sin(pi y) vanishes on both drum boundaries.
+        REQUIRE_THAT(
+            spectrum_1[8],
+            Catch::Matchers::WithinRel(5 * internal::pi * internal::pi, 0.01));
+    }
+
+    SECTION("neumann")
+    {
+        const VectorX spectrum_1 = compute_spectrum(drum_1, false);
+        const VectorX spectrum_2 = compute_spectrum(drum_2, false);
+        REQUIRE_THAT(spectrum_1[0], Catch::Matchers::WithinAbs(0, 1e-8));
+        REQUIRE(spectrum_1[1] > 0.1);
+        check_isospectral(spectrum_1, spectrum_2);
     }
 }

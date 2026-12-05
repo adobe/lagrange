@@ -20,5 +20,5 @@ include(CPM)
 CPMAddPackage(
     NAME entt
     GITHUB_REPOSITORY skypjack/entt
-    GIT_TAG v3.15.0
+    GIT_TAG b4e58bdd364ad72246c123a0c28538eab3252672 # v3.16.0 (C++17)
 )

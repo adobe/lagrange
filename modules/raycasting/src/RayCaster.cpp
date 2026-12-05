@@ -23,15 +23,9 @@
 #include <lagrange/utils/safe_cast.h>
 #include <lagrange/views.h>
 
-#ifdef LAGRANGE_WITH_EMBREE_3
-    #include <embree3/rtcore.h>
-    #include <embree3/rtcore_geometry.h>
-    #include <embree3/rtcore_ray.h>
-#else
-    #include <embree4/rtcore.h>
-    #include <embree4/rtcore_geometry.h>
-    #include <embree4/rtcore_ray.h>
-#endif
+#include <embree4/rtcore.h>
+#include <embree4/rtcore_geometry.h>
+#include <embree4/rtcore_ray.h>
 
 #if LAGRANGE_TARGET_PLATFORM(x86_64)
     #include <pmmintrin.h>
@@ -122,11 +116,7 @@ constexpr RTCSceneFlags to_embree_scene_flags(BitField<SceneFlags> flags)
         embree_flags = embree_flags | RTC_SCENE_FLAG_ROBUST;
     }
     if (flags & SceneFlags::Filter) {
-#if LAGRANGE_WITH_EMBREE_3
-        embree_flags = embree_flags | RTC_SCENE_FLAG_CONTEXT_FILTER_FUNCTION;
-#else
         embree_flags = embree_flags | RTC_SCENE_FLAG_FILTER_FUNCTION_IN_ARGUMENTS;
-#endif
     }
     return embree_flags;
 }
@@ -138,11 +128,7 @@ constexpr bool is_embree_flag_set(RTCSceneFlags embree_flags, SceneFlags flag)
     case SceneFlags::Compact: return (embree_flags & RTC_SCENE_FLAG_COMPACT) != 0;
     case SceneFlags::Robust: return (embree_flags & RTC_SCENE_FLAG_ROBUST) != 0;
     case SceneFlags::Filter:
-#if LAGRANGE_WITH_EMBREE_3
-        return (embree_flags & RTC_SCENE_FLAG_CONTEXT_FILTER_FUNCTION) != 0;
-#else
         return (embree_flags & RTC_SCENE_FLAG_FILTER_FUNCTION_IN_ARGUMENTS) != 0;
-#endif
     default: la_runtime_assert(false, "Invalid SceneFlags value."); return false;
     }
 }
@@ -695,15 +681,10 @@ struct RayCasterImpl
 // Whether the filter is for intersection or occlusion queries.
 enum class FilterKind { Intersection, Occlusion };
 
-// Context struct that extends RTCRayQueryContext (Embree 4) / RTCIntersectContext (Embree 3) with a
-// pointer back to the RayCasterImpl so that the filter callback can look up user filter functions.
+// Extend RTCRayQueryContext with the RayCasterImpl so the callback can look up user filters.
 struct FilterContext
 {
-#ifdef LAGRANGE_WITH_EMBREE_3
-    RTCIntersectContext embree_ctx;
-#else
     RTCRayQueryContext embree_ctx;
-#endif
     const RayCasterImpl* impl = nullptr;
     FilterKind kind = FilterKind::Intersection;
 };
@@ -713,11 +694,7 @@ struct FilterContext
 void embree_filter_callback(const RTCFilterFunctionNArguments* args)
 {
     // Recover our extended context from the context pointer.
-#ifdef LAGRANGE_WITH_EMBREE_3
     auto* fctx = reinterpret_cast<FilterContext*>(args->context);
-#else
-    auto* fctx = reinterpret_cast<FilterContext*>(args->context);
-#endif
 
     const RayCasterImpl* impl = fctx->impl;
     if (!impl) return;
@@ -771,12 +748,7 @@ bool has_any_occlusion_filter(const RayCasterImpl& impl)
 // Initialize a FilterContext for intersection queries.
 void init_intersection_filter_context(FilterContext& fctx, const RayCasterImpl& impl)
 {
-#ifdef LAGRANGE_WITH_EMBREE_3
-    rtcInitIntersectContext(&fctx.embree_ctx);
-    fctx.embree_ctx.filter = embree_filter_callback;
-#else
     rtcInitRayQueryContext(&fctx.embree_ctx);
-#endif
     fctx.impl = &impl;
     fctx.kind = FilterKind::Intersection;
 }
@@ -784,12 +756,7 @@ void init_intersection_filter_context(FilterContext& fctx, const RayCasterImpl& 
 // Initialize a FilterContext for occlusion queries.
 void init_occlusion_filter_context(FilterContext& fctx, const RayCasterImpl& impl)
 {
-#ifdef LAGRANGE_WITH_EMBREE_3
-    rtcInitIntersectContext(&fctx.embree_ctx);
-    fctx.embree_ctx.filter = embree_filter_callback;
-#else
     rtcInitRayQueryContext(&fctx.embree_ctx);
-#endif
     fctx.impl = &impl;
     fctx.kind = FilterKind::Occlusion;
 }
@@ -1251,17 +1218,6 @@ RayCaster::cast(const Pointf& origin, const Directionf& direction, float tmin, f
     rayhit.hit.primID = RTC_INVALID_GEOMETRY_ID;
     rayhit.hit.instID[0] = RTC_INVALID_GEOMETRY_ID;
 
-#ifdef LAGRANGE_WITH_EMBREE_3
-    if (m_impl->m_has_intersection_filter) {
-        FilterContext fctx;
-        init_intersection_filter_context(fctx, *m_impl);
-        rtcIntersect1(m_impl->m_world_scene, &fctx.embree_ctx, &rayhit);
-    } else {
-        RTCIntersectContext ctx;
-        rtcInitIntersectContext(&ctx);
-        rtcIntersect1(m_impl->m_world_scene, &ctx, &rayhit);
-    }
-#else
     if (m_impl->m_has_intersection_filter) {
         FilterContext fctx;
         init_intersection_filter_context(fctx, *m_impl);
@@ -1274,7 +1230,6 @@ RayCaster::cast(const Pointf& origin, const Directionf& direction, float tmin, f
     } else {
         rtcIntersect1(m_impl->m_world_scene, &rayhit);
     }
-#endif
 
     if (rayhit.hit.geomID == RTC_INVALID_GEOMETRY_ID) {
         return std::nullopt;
@@ -1314,17 +1269,6 @@ bool RayCaster::occluded(const Pointf& origin, const Directionf& direction, floa
     ray.flags = 0;
     ray.time = 0.f;
 
-#ifdef LAGRANGE_WITH_EMBREE_3
-    if (m_impl->m_has_occlusion_filter) {
-        FilterContext fctx;
-        init_occlusion_filter_context(fctx, *m_impl);
-        rtcOccluded1(m_impl->m_world_scene, &fctx.embree_ctx, &ray);
-    } else {
-        RTCIntersectContext ctx;
-        rtcInitIntersectContext(&ctx);
-        rtcOccluded1(m_impl->m_world_scene, &ctx, &ray);
-    }
-#else
     if (m_impl->m_has_occlusion_filter) {
         FilterContext fctx;
         init_occlusion_filter_context(fctx, *m_impl);
@@ -1337,7 +1281,6 @@ bool RayCaster::occluded(const Pointf& origin, const Directionf& direction, floa
     } else {
         rtcOccluded1(m_impl->m_world_scene, &ray);
     }
-#endif
 
     // If hit, Embree sets tfar to -inf.
     return !std::isfinite(ray.tfar);
@@ -1397,29 +1340,6 @@ RayHitN<N> castN(
         packet.hit.instID[0][i] = RTC_INVALID_GEOMETRY_ID;
     }
 
-#ifdef LAGRANGE_WITH_EMBREE_3
-    if (impl.m_has_intersection_filter) {
-        FilterContext fctx;
-        init_intersection_filter_context(fctx, impl);
-        if constexpr (N <= 4) {
-            rtcIntersect4(embree_mask.data(), impl.m_world_scene, &fctx.embree_ctx, &packet);
-        } else if constexpr (N <= 8) {
-            rtcIntersect8(embree_mask.data(), impl.m_world_scene, &fctx.embree_ctx, &packet);
-        } else {
-            rtcIntersect16(embree_mask.data(), impl.m_world_scene, &fctx.embree_ctx, &packet);
-        }
-    } else {
-        RTCIntersectContext ctx;
-        rtcInitIntersectContext(&ctx);
-        if constexpr (N <= 4) {
-            rtcIntersect4(embree_mask.data(), impl.m_world_scene, &ctx, &packet);
-        } else if constexpr (N <= 8) {
-            rtcIntersect8(embree_mask.data(), impl.m_world_scene, &ctx, &packet);
-        } else {
-            rtcIntersect16(embree_mask.data(), impl.m_world_scene, &ctx, &packet);
-        }
-    }
-#else
     if (impl.m_has_intersection_filter) {
         FilterContext fctx;
         init_intersection_filter_context(fctx, impl);
@@ -1444,7 +1364,6 @@ RayHitN<N> castN(
             rtcIntersect16(embree_mask.data(), impl.m_world_scene, &packet);
         }
     }
-#endif
 
     RayHitN<N> result;
     for (size_t i = 0; i < N; ++i) {
@@ -1515,29 +1434,6 @@ uint32_t occludedN(
         packet.time[i] = 0.f;
     }
 
-#ifdef LAGRANGE_WITH_EMBREE_3
-    if (impl.m_has_occlusion_filter) {
-        FilterContext fctx;
-        init_occlusion_filter_context(fctx, impl);
-        if constexpr (N <= 4) {
-            rtcOccluded4(embree_mask.data(), impl.m_world_scene, &fctx.embree_ctx, &packet);
-        } else if constexpr (N <= 8) {
-            rtcOccluded8(embree_mask.data(), impl.m_world_scene, &fctx.embree_ctx, &packet);
-        } else {
-            rtcOccluded16(embree_mask.data(), impl.m_world_scene, &fctx.embree_ctx, &packet);
-        }
-    } else {
-        RTCIntersectContext ctx;
-        rtcInitIntersectContext(&ctx);
-        if constexpr (N <= 4) {
-            rtcOccluded4(embree_mask.data(), impl.m_world_scene, &ctx, &packet);
-        } else if constexpr (N <= 8) {
-            rtcOccluded8(embree_mask.data(), impl.m_world_scene, &ctx, &packet);
-        } else {
-            rtcOccluded16(embree_mask.data(), impl.m_world_scene, &ctx, &packet);
-        }
-    }
-#else
     if (impl.m_has_occlusion_filter) {
         FilterContext fctx;
         init_occlusion_filter_context(fctx, impl);
@@ -1562,7 +1458,6 @@ uint32_t occludedN(
             rtcOccluded16(embree_mask.data(), impl.m_world_scene, &packet);
         }
     }
-#endif
 
     uint32_t hit_mask = 0;
     for (size_t i = 0; i < N; ++i) {

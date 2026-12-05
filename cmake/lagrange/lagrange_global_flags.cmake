@@ -79,6 +79,10 @@ if(LAGRANGE_WITH_TRACY)
 endif()
 
 if(EMSCRIPTEN)
+    # Lagrange uses headers, not C++20 named modules.
+    # Emscripten's module scanner mixes native Wasm and legacy exception flags.
+    set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
+
     # Use "-s ALLOW_MEMORY_GROWTH=1" to allow the WASM heap to grow.
     # https://github.com/emscripten-core/emscripten/blob/38e16464cffc8f886364fe4919a712131a4c9456/src/settings.js#L217
     add_link_options(-sALLOW_MEMORY_GROWTH=1)

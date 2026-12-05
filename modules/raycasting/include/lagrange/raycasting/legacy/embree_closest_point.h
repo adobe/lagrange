@@ -12,15 +12,9 @@
 
 #include <lagrange/utils/point_triangle_squared_distance.h>
 
-#ifdef LAGRANGE_WITH_EMBREE_3
-    #include <embree3/rtcore.h>
-    #include <embree3/rtcore_geometry.h>
-    #include <embree3/rtcore_ray.h>
-#else
-    #include <embree4/rtcore.h>
-    #include <embree4/rtcore_geometry.h>
-    #include <embree4/rtcore_ray.h>
-#endif
+#include <embree4/rtcore.h>
+#include <embree4/rtcore_geometry.h>
+#include <embree4/rtcore_ray.h>
 
 #include <Eigen/Geometry>
 

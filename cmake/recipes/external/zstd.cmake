@@ -15,18 +15,25 @@ endif()
 
 message(STATUS "Third-party (external): creating target 'zstd::libzstd'")
 
+set(_zstd_multithread ON)
+if(ANDROID)
+    set(_zstd_multithread OFF)
+elseif(EMSCRIPTEN)
+    set(_zstd_multithread ${LAGRANGE_USE_WASM_THREADS})
+endif()
+
 include(CPM)
 CPMAddPackage(
     NAME zstd
     GITHUB_REPOSITORY facebook/zstd
-    GIT_TAG v1.5.6
+    GIT_TAG f8745da6ff1ad1e7bab384bd1f9d742439278e99 # v1.5.7
     SOURCE_SUBDIR build/cmake
     OPTIONS
         "ZSTD_BUILD_SHARED OFF"
         "ZSTD_BUILD_PROGRAMS OFF"
         "ZSTD_BUILD_TESTS OFF"
         "ZSTD_BUILD_CONTRIB OFF"
-        "ZSTD_MULTITHREAD_SUPPORT ON"
+        "ZSTD_MULTITHREAD_SUPPORT ${_zstd_multithread}"
 )
 
 if(NOT TARGET zstd::libzstd)

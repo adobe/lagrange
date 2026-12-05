@@ -7,6 +7,14 @@
     "md5": "f0b81e2fcde05df3beec309d2123f1b6",
     "blake": "750eb863a60889643e21d5d8d6b619f913703257878979b1df22d344a56276d0"
   },
+  "mkl-2026.2.0-py2.py3-none-manylinux_2_28_x86_64.whl": {
+    "md5": "a604bd2cce8b17ee3aeea42527a4f458",
+    "blake": "dc513447e212ae3b09f3da7f0ae1b834aa452b8114cfffbb7a8f702715cb3706"
+  },
+  "mkl-2026.2.0-py2.py3-none-win_amd64.whl": {
+    "md5": "f1acced5f74b4d086db89537fe3b3c9c",
+    "blake": "31bc0e8380d982d353bad1f01d4828830563e53d309eeb38d5be3d6f519d83cb"
+  },
   "mkl_devel-2025.3.0-py2.py3-none-manylinux_2_28_x86_64.whl": {
     "md5": "098dc06c7a48911ea0deb2c7e6b81369",
     "blake": "9d000e64ede5280b6fba32837e54e56a63219f3add42ed0ff101c9d2f6c5959f"
@@ -14,6 +22,14 @@
   "mkl_devel-2025.3.0-py2.py3-none-win_amd64.whl": {
     "md5": "293713bf10ab6651a9e549e2dbdc80ab",
     "blake": "5ed6a0f24cf3193610debc8dceddcbac7d1510f68dbffe8f171ed5510c1e4f5e"
+  },
+  "mkl_devel-2026.2.0-py2.py3-none-manylinux_2_28_x86_64.whl": {
+    "md5": "2824bee3803ca6670641cd8f98eee614",
+    "blake": "00db5bde573e65bf35da706d50d19d259bbe0a6fc608da9705b4fe2affd7c61a"
+  },
+  "mkl_devel-2026.2.0-py2.py3-none-win_amd64.whl": {
+    "md5": "924259fe43a492dd25f11fa938f9dadc",
+    "blake": "d029c91e211e3effac2ed2e55d7e5f725bd11389fb3b2efa3957a7fc9ac9b87f"
   },
   "mkl_include-2025.3.0-py2.py3-none-manylinux_2_28_x86_64.whl": {
     "md5": "808dee3759adae2c0a839798989e302f",
@@ -23,6 +39,14 @@
     "md5": "41b5c0ec6c5e884ffd16095559269c77",
     "blake": "b9d70445e80511e70b653291daaac068712a780ee0e00bb791d047eed0053c4b"
   },
+  "mkl_include-2026.2.0-py2.py3-none-manylinux_2_28_x86_64.whl": {
+    "md5": "925c1ecd95f1da65237a576ec9da0c40",
+    "blake": "797692504b3f0e1caa52c5dd1422a5f0ddac111b6339ccd2a3a87a657900553c"
+  },
+  "mkl_include-2026.2.0-py2.py3-none-win_amd64.whl": {
+    "md5": "7a98f1b2502e55a1918cbfa99683b40d",
+    "blake": "2abbe62ab5c1adebdc3e2950c18f7475b9619c8f9ffd441ce65a86daa9667d8d"
+  },
   "mkl_static-2025.3.0-py2.py3-none-manylinux_2_28_x86_64.whl": {
     "md5": "7f8d53d014399d8677f629797159262e",
     "blake": "a3f39c18b8c144cfe9d99052c5aec77a19711f146cea97b2161a813ee9f96d7e"
@@ -30,5 +54,13 @@
   "mkl_static-2025.3.0-py2.py3-none-win_amd64.whl": {
     "md5": "34bcad6ea5f6afe1ea3dfb7b56a4c66d",
     "blake": "9c22c099498c3294381349265dad4b1715edd8b739b6392c3076aa2a68231ae2"
+  },
+  "mkl_static-2026.2.0-py2.py3-none-manylinux_2_28_x86_64.whl": {
+    "md5": "8b917a9532a461631aba035ad22c5105",
+    "blake": "389acba6e6f980cae556f9028a86dd19669c686451a0649bf931aa556974fcfb"
+  },
+  "mkl_static-2026.2.0-py2.py3-none-win_amd64.whl": {
+    "md5": "846cf8b7d9206b048b382346904aab68",
+    "blake": "161831a0738a9170fe2fa732ab3f2a66715e459987f9e0fb925b48f7e3d113e8"
   }
 }

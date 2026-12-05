@@ -58,7 +58,7 @@ void compute_vertex_mapping(
 
         vertex_mapping[i] = vertex_count;
         output.clear();
-        tree.index_->radiusSearch(vertices.row(i).data(), radius * radius, output, params);
+        (void)tree.index_->radiusSearch(vertices.row(i).data(), radius * radius, output, params);
         for (auto& entry : output) {
             Index j = static_cast<Index>(entry.first);
             if (vertex_mapping[j] == invalid<Index>()) {
@@ -133,7 +133,7 @@ void compute_boundary_vertex_mapping(
         vertex_mapping[i] = vertex_count;
 
         output.clear();
-        tree.index_->radiusSearch(vertices.row(i).data(), radius * radius, output, params);
+        (void)tree.index_->radiusSearch(vertices.row(i).data(), radius * radius, output, params);
         for (auto& entry : output) {
             Index vertex_index = boundary_vertex_indices[static_cast<Index>(entry.first)];
             vertex_mapping[vertex_index] = vertex_count;

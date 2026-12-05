@@ -25,6 +25,11 @@ target_link_libraries(lagrange_testing PUBLIC
 )
 
 # 3. test-specific properties
+set(LAGRANGE_TEST_NUM_THREADS 0 CACHE STRING "Thread limit for test executables (0: default)")
+if(NOT LAGRANGE_TEST_NUM_THREADS MATCHES "^[0-9]+$")
+    message(FATAL_ERROR "LAGRANGE_TEST_NUM_THREADS must be a nonnegative integer")
+endif()
+
 if(NOT TARGET lagrange_download_data)
     lagrange_download_data()
 endif()

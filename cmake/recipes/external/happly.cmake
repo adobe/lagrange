@@ -18,9 +18,8 @@ message(STATUS "Third-party (external): creating target 'happly::happly'")
 include(CPM)
 CPMAddPackage(
     NAME happly
-    # TODO: Revert back to upstream repo once https://github.com/nmwsharp/happly/pull/41 is merged.
-    GITHUB_REPOSITORY jdumas/happly
-    GIT_TAG 2486e7e13c5f0932e6d91064ad1fde46ee3f61f4
+    GITHUB_REPOSITORY adobe/happly
+    GIT_TAG 49d07246e50b7963f7abad2134289af87713c86c
 )
 
 # Define happly library

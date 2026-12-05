@@ -42,9 +42,16 @@ namespace legacy {
  * When `greedy` is false, check all facets and store the result in a facet
  * attribute named `is_selected`.
  *
- * @param ni normal vector of plane i.
- * @param pi a point on plane i.
- * @param greedy whether to stop as soon as the first facet is selected.
+ * @param[in,out] mesh Mesh to test and store the `is_selected` facet attribute on.
+ * @param[in] n0 Normal vector of plane 0.
+ * @param[in] p0 A point on plane 0.
+ * @param[in] n1 Normal vector of plane 1.
+ * @param[in] p1 A point on plane 1.
+ * @param[in] n2 Normal vector of plane 2.
+ * @param[in] p2 A point on plane 2.
+ * @param[in] n3 Normal vector of plane 3.
+ * @param[in] p3 A point on plane 3.
+ * @param[in] greedy whether to stop as soon as the first facet is selected.
  * @return whether any facet is selected.
  */
 template <typename MeshType, typename Point3D>

@@ -1,5 +1,13 @@
-set(config_targets_file @config_targets_file@)
+# Dependencies found via find_package() at build time (LAGRANGE_USE_FIND_PACKAGE).
+# Found first, since dependency configs may clobber variables such as config_targets_file.
+include(CMakeFindDependencyMacro)
+@LAGRANGE_CONFIG_FIND_DEPENDENCIES@
 
-include(${CMAKE_CURRENT_LIST_DIR}/AnorigamiSDKConfig.cmake)
+if(@LAGRANGE_CONFIG_WITH_ANORIGAMI@) # Was lagrange::anorigami installed by this build?
+    # AnorigamiSDK installs next to us, in <libdir>/cmake/AnorigamiSDK.
+    find_dependency(AnorigamiSDK CONFIG HINTS "${CMAKE_CURRENT_LIST_DIR}/..")
+endif()
+
+set(config_targets_file @config_targets_file@)
 
 include("${CMAKE_CURRENT_LIST_DIR}/${config_targets_file}")

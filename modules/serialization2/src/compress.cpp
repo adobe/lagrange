@@ -59,7 +59,10 @@ compress_buffer(const std::vector<uint8_t>& input, int compression_level, unsign
             "single-threaded compression.");
     }
 #else
-    if (num_threads != 1) {
+    // Single-threaded zstd builds (e.g. on Android) reject any positive worker count.
+    const ZSTD_bounds worker_bounds = ZSTD_cParam_getBounds(ZSTD_c_nbWorkers);
+    const bool multithreaded = !ZSTD_isError(worker_bounds.error) && worker_bounds.upperBound > 0;
+    if (num_threads != 1 && multithreaded) {
         unsigned workers = num_threads;
         if (workers == 0) {
             workers = std::thread::hardware_concurrency();
@@ -74,6 +77,10 @@ compress_buffer(const std::vector<uint8_t>& input, int compression_level, unsign
         la_runtime_assert(
             !ZSTD_isError(rc),
             "Failed to set zstd worker count: " + std::string(ZSTD_getErrorName(rc)));
+    } else if (num_threads > 1) {
+        logger().warn(
+            "Zstd was built without multithreading. Falling back to single-threaded "
+            "compression.");
     }
 #endif
 

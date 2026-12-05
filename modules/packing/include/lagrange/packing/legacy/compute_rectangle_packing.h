@@ -277,12 +277,12 @@ void compute_rectangle_packing(MeshType& mesh)
 /**
  * Pack a list of 2D meshes.
  *
- * @param[in,out] meshes_2D The list of 2D mesh pointers.
+ * @param[in,out] meshes_2d The list of 2D mesh pointers.
  * @param[in]     options   The packing options.
  *
  * @tparam        MeshTypePtr  The Mesh pointer type.
  *
- * The vertex coordinates of `meshes_2D` will be updated as a result.
+ * The vertex coordinates of `meshes_2d` will be updated as a result.
  */
 template <typename MeshTypePtr>
 void compute_rectangle_packing(std::vector<MeshTypePtr>& meshes_2d, const PackingOptions& options)

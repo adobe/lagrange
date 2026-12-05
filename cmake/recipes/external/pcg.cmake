@@ -19,7 +19,7 @@ include(CPM)
 CPMAddPackage(
     NAME pcg
     GITHUB_REPOSITORY Total-Random/pcg-cpp
-    GIT_TAG d91bcf5ae5559361ac0d3319d4ab95a231b32984
+    GIT_TAG 487b6385d546a5836289b21de0ddf994cc0a43ff
     DOWNLOAD_ONLY ON
 )
 

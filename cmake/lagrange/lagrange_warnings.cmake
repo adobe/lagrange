@@ -71,8 +71,7 @@ else()
 
     set(options
         -Wall
-        -Werror=c++17-extensions
-        -Werror=c++2a-extensions
+        -Werror=c++23-extensions
         -Wextra
         -Wmissing-field-initializers
         -Wno-missing-braces
