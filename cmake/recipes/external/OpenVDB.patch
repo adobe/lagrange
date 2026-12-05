@@ -24,3 +24,24 @@ index e38b7b7812..c584ac973a 100644
      const CoordBBox leafBBox(bbox[0] >> Node0::TOTAL, bbox[1] >> Node0::TOTAL);
      std::mutex mutex;
      util::forEach(leafBBox, [&](const CoordBBox& b) {
+diff --git a/nanovdb/nanovdb/util/Util.h b/nanovdb/nanovdb/util/Util.h
+--- a/nanovdb/nanovdb/util/Util.h
++++ b/nanovdb/nanovdb/util/Util.h
+@@ -726,7 +726,7 @@ __hostdev__ inline uint64_t atomicOr(uint64_t* target, uint64_t mask)
+ #if defined(__CUDA_ARCH__) || defined(__HIP__)
+     return static_cast<uint64_t>(::atomicOr(reinterpret_cast<unsigned long long int*>(target),
+                                             static_cast<unsigned long long int>(mask)));
+-#elif __cplusplus >= 202002L
++#elif defined(__cpp_lib_atomic_ref) && __cpp_lib_atomic_ref >= 201806L
+     return std::atomic_ref<uint64_t>(*target).fetch_or(mask, std::memory_order_relaxed);
+ #elif defined(__GNUC__) || defined(__clang__)
+     return __atomic_fetch_or(target, mask, __ATOMIC_RELAXED);
+@@ -750,7 +750,7 @@ __hostdev__ inline uint64_t atomicAnd(uint64_t* target, uint64_t mask)
+ #if defined(__CUDA_ARCH__) || defined(__HIP__)
+     return static_cast<uint64_t>(::atomicAnd(reinterpret_cast<unsigned long long int*>(target),
+                                              static_cast<unsigned long long int>(mask)));
+-#elif __cplusplus >= 202002L
++#elif defined(__cpp_lib_atomic_ref) && __cpp_lib_atomic_ref >= 201806L
+     return std::atomic_ref<uint64_t>(*target).fetch_and(mask, std::memory_order_relaxed);
+ #elif defined(__GNUC__) || defined(__clang__)
+     return __atomic_fetch_and(target, mask, __ATOMIC_RELAXED);

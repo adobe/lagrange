@@ -121,16 +121,17 @@ function(embree_import_target)
     # Ready to include embree's atrocious CMake
     include(CPM)
     set(EMBREE_VERSION 3d9cb89b9ea099c630e6272d37767e7dd4e78e74) # ahead of 4.4.1
-    set(EMBREE_PATCHES)
+    # Use portable NEON lane access in the dot-product helper for MSVC ARM64.
+    set(EMBREE_PATCHES embree-arm64.patch)
     if(EMSCRIPTEN)
         # TODO: Remove when https://github.com/RenderKit/embree/pull/633 is merged
-        set(EMBREE_PATCHES PATCHES embree4.patch)
+        list(APPEND EMBREE_PATCHES embree4.patch)
     endif()
     CPMAddPackage(
         NAME embree
         GITHUB_REPOSITORY RenderKit/embree
         GIT_TAG ${EMBREE_VERSION}
-        ${EMBREE_PATCHES}
+        PATCHES ${EMBREE_PATCHES}
     )
 
     unignore_package(TBB)
