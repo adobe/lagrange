@@ -21,7 +21,7 @@ target_link_libraries(remove_interior_shells lagrange::bvh lagrange::io CLI11::C
 lagrange_include_modules(packing polyscope)
 lagrange_add_example(uv_overlap uv_overlap.cpp WITH_UI)
 target_link_libraries(uv_overlap lagrange::bvh lagrange::packing lagrange::polyscope lagrange::io CLI11::CLI11)
-if(LAGRANGE_MODULE_ANORIGAMI OR LAGRANGE_ALL)
+if(LAGRANGE_MODULE_ANORIGAMI OR (LAGRANGE_ALL AND NOT LAGRANGE_NO_INTERNAL))
     lagrange_include_modules(anorigami)
 endif()
 if(TARGET lagrange::anorigami)

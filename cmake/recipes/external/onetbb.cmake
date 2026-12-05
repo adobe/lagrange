@@ -74,10 +74,18 @@ function(onetbb_import_target)
     set(CMAKE_INSTALL_DEFAULT_COMPONENT_NAME tbb)
     include(CPM)
 
+    # This revision adds the GCC-only -Wno-tsan flag to the sanitizer probe.
+    # Keep the patch scoped to it so other configurable versions remain usable.
+    set(onetbb_patches)
+    if(TBB_VERSION_TAG STREQUAL "41158a44ab3fb7ac5df7f99ef82626c87607447f")
+        list(APPEND onetbb_patches onetbb.patch)
+    endif()
+
     CPMAddPackage(
         NAME tbb
         GITHUB_REPOSITORY oneapi-src/oneTBB
         GIT_TAG ${TBB_VERSION_TAG}
+        PATCHES ${onetbb_patches}
     )
 
     # TODO: This might break with future versions of onetbb. Onetbb should eventually add a proper cmake option to turn wasm threads on/off.
