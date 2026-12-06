@@ -36,7 +36,8 @@ unset(TBB_DIR CACHE)
 
 # Make OneTBB version configurable for now to facilitate testing with -fno-rtti:
 # https://github.com/uxlfoundation/oneTBB/issues/1912
-set(TBB_VERSION_TAG "41158a44ab3fb7ac5df7f99ef82626c87607447f" CACHE STRING "Hash or version tag for OneTBB")
+# Includes the Clang TSan fix: https://github.com/uxlfoundation/oneTBB/pull/2191
+set(TBB_VERSION_TAG "9ddeb41e83599ea6268c35262f88006264921b73" CACHE STRING "Hash or version tag for OneTBB")
 
 function(onetbb_import_target)
     macro(push_variable var value)
@@ -74,18 +75,10 @@ function(onetbb_import_target)
     set(CMAKE_INSTALL_DEFAULT_COMPONENT_NAME tbb)
     include(CPM)
 
-    # This revision adds the GCC-only -Wno-tsan flag to the sanitizer probe.
-    # Keep the patch scoped to it so other configurable versions remain usable.
-    set(onetbb_patches)
-    if(TBB_VERSION_TAG STREQUAL "41158a44ab3fb7ac5df7f99ef82626c87607447f")
-        list(APPEND onetbb_patches onetbb.patch)
-    endif()
-
     CPMAddPackage(
         NAME tbb
-        GITHUB_REPOSITORY oneapi-src/oneTBB
+        GITHUB_REPOSITORY uxlfoundation/oneTBB
         GIT_TAG ${TBB_VERSION_TAG}
-        PATCHES ${onetbb_patches}
     )
 
     # TODO: This might break with future versions of onetbb. Onetbb should eventually add a proper cmake option to turn wasm threads on/off.
