@@ -42,4 +42,18 @@ else()
   unset(check)
 endif()
 
+# Strawberry Perl's patch 2.5.9 can fail or abort on our unified diffs.
+# Prefer Git for Windows' bundled patch tool before CPM searches the PATH.
+# An explicit PATCH_EXECUTABLE override still takes precedence.
+if(CMAKE_HOST_WIN32 AND NOT DEFINED PATCH_EXECUTABLE)
+  find_package(Git QUIET)
+  if(GIT_EXECUTABLE)
+    get_filename_component(git_binary_dir "${GIT_EXECUTABLE}" DIRECTORY)
+    find_program(PATCH_EXECUTABLE patch
+      HINTS "${git_binary_dir}/../usr/bin" "${git_binary_dir}/../../usr/bin"
+      NO_DEFAULT_PATH
+    )
+  endif()
+endif()
+
 include(${CPM_DOWNLOAD_LOCATION})
