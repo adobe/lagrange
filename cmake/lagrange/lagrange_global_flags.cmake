@@ -78,9 +78,8 @@ if(LAGRANGE_WITH_TRACY)
     add_compile_options(${LAGRANGE_GLOBAL_FLAGS})
 endif()
 
-# Lagrange and its dependencies use headers, not C++20 named modules.
-# Avoid requiring clang-scan-deps on toolchains that do not provide it, and avoid
-# Emscripten's scanner mixing native Wasm and legacy exception flags.
+# No C++20 named modules: avoid requiring clang-scan-deps and Emscripten's
+# scanner mixing native Wasm and legacy exception flags.
 set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
 
 if(EMSCRIPTEN)

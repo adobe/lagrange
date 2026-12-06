@@ -36,7 +36,6 @@ unset(TBB_DIR CACHE)
 
 # Make OneTBB version configurable for now to facilitate testing with -fno-rtti:
 # https://github.com/uxlfoundation/oneTBB/issues/1912
-# Includes the Clang TSan fix: https://github.com/uxlfoundation/oneTBB/pull/2191
 set(TBB_VERSION_TAG "9ddeb41e83599ea6268c35262f88006264921b73" CACHE STRING "Hash or version tag for OneTBB")
 
 function(onetbb_import_target)

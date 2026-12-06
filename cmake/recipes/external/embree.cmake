@@ -120,7 +120,6 @@ function(embree_import_target)
 
     # Ready to include embree's atrocious CMake
     include(CPM)
-    # Includes the Emscripten accessor fix: https://github.com/RenderKit/embree/pull/633
     set(EMBREE_VERSION a33e6ee64d2162578833c5f6b910f5f2dabcaddc) # ahead of 4.4.1
     CPMAddPackage(
         NAME embree
