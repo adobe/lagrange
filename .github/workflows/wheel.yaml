@@ -21,8 +21,8 @@ jobs:
     name: ${{matrix.os}}
     runs-on: ${{matrix.os}}
     env:
-      # Authenticate public dependency clones without persisting the job token.
-      # https://github.blog/changelog/2026-10-19-some-git-over-https-may-temporarily-require-authentication/
+    # Public HTTPS clones may require authentication during GitHub traffic spikes.
+    # https://github.blog/changelog/2026-10-19-some-git-over-https-may-temporarily-require-authentication/
       GITHUB_TOKEN: ${{ github.token }}
       GIT_CONFIG_COUNT: "2"
       GIT_CONFIG_KEY_0: credential.https://github.com.helper
@@ -62,7 +62,6 @@ jobs:
           CIBW_BUILD: "cp311-*"
           CIBW_BUILD_FRONTEND: "build[uv]"
           CIBW_ARCHS_LINUX: auto64
-          # Pass Git authentication into cibuildwheel's manylinux container too.
           CIBW_ENVIRONMENT_PASS_LINUX: >-
             GITHUB_TOKEN GIT_CONFIG_COUNT GIT_CONFIG_KEY_0 GIT_CONFIG_VALUE_0
             GIT_CONFIG_KEY_1 GIT_CONFIG_VALUE_1
