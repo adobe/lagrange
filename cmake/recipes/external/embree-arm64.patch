@@ -1,7 +1,7 @@
 diff --git a/common/simd/arm/avx2neon.h b/common/simd/arm/avx2neon.h
 --- a/common/simd/arm/avx2neon.h
 +++ b/common/simd/arm/avx2neon.h
-@@ -131,15 +131,15 @@ AVX2NEON_ABI float32x4_t dpps_neon(const float32x4_t& a,const float32x4_t& b)
+@@ -131,14 +131,14 @@ AVX2NEON_ABI float32x4_t dpps_neon(const float32x4_t& a,const float32x4_t& b)
  {
      float v;
      v = 0;

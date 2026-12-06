@@ -19,6 +19,7 @@ env:
   CTEST_OUTPUT_ON_FAILURE: ON
   CTEST_PARALLEL_LEVEL: 1
   # Public HTTPS clones may require authentication during GitHub traffic spikes.
+  # https://github.blog/changelog/2026-10-19-some-git-over-https-may-temporarily-require-authentication/
   # Keep the credential in the job environment, not in URLs or Git config files.
   GITHUB_TOKEN: ${{ github.token }}
   GIT_CONFIG_COUNT: "2"

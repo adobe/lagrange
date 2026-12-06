@@ -22,6 +22,7 @@ jobs:
     runs-on: ${{matrix.os}}
     env:
       # Authenticate public dependency clones without persisting the job token.
+      # https://github.blog/changelog/2026-10-19-some-git-over-https-may-temporarily-require-authentication/
       GITHUB_TOKEN: ${{ github.token }}
       GIT_CONFIG_COUNT: "2"
       GIT_CONFIG_KEY_0: credential.https://github.com.helper
