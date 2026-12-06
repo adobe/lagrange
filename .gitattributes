@@ -1,3 +1,0 @@
-# Let Git use its normal checkout line endings: GnuWin32 patch needs CRLF on Windows.
-# Unified-diff context lines intentionally contain trailing spaces.
-*.patch text whitespace=-blank-at-eol
