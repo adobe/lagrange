@@ -35,6 +35,7 @@ else()
             ${CMAKE_CURRENT_BINARY_DIR}/lagrange_fpe_main.cpp
         CMAKE_FLAGS
             "-DINCLUDE_DIRECTORIES=${CMAKE_CURRENT_LIST_DIR}/include"
+        COMPILE_DEFINITIONS -DLAGRANGE_FPE_SUPPORT_CHECK
         OUTPUT_VARIABLE LAGRANGE_SUPPORT_FPE_OUTPUT
     )
     if(NOT LAGRANGE_SUPPORT_FPE)
@@ -149,7 +150,7 @@ if(LAGRANGE_FMT_EIGEN_FORMATTER)
     endif()
 endif()
 
-if(LAGRANGE_MODULE_PYTHON)
+if(LAGRANGE_BINDINGS_PYTHON)
     target_compile_definitions(lagrange_core PUBLIC LAGRANGE_WITH_PYTHON)
 endif()
 
@@ -167,7 +168,7 @@ if(LAGRANGE_EXAMPLES)
 endif()
 
 # 4. python binding
-if(LAGRANGE_MODULE_PYTHON)
+if(LAGRANGE_BINDINGS_PYTHON)
     add_subdirectory(python)
 endif()
 

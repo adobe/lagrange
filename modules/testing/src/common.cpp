@@ -113,14 +113,14 @@ fs::path get_data_folder(const fs::path& relative_path)
     return result;
 }
 
-///
-/// Gets a path for writing test output files. Creates the directory if it doesn't exist.
-/// The path will be relative to the test output directory (typically build/tmp).
-///
-/// @param[in]  relative_path  Relative path within the test output directory.
-///
-/// @return     Absolute path for test output.
-///
+//
+// Gets a path for writing test output files. Creates the directory if it doesn't exist.
+// The path will be relative to the test output directory (typically build/tmp).
+//
+// @param[in]  relative_path  Relative path within the test output directory.
+//
+// @return     Absolute path for test output.
+//
 fs::path get_test_output_path(const fs::path& relative_path)
 {
     if (relative_path.is_absolute()) {

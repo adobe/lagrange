@@ -78,6 +78,11 @@ if(LAGRANGE_WITH_TRACY)
     add_compile_options(${LAGRANGE_GLOBAL_FLAGS})
 endif()
 
+# Lagrange and its dependencies use headers, not C++20 named modules.
+# Avoid requiring clang-scan-deps on toolchains that do not provide it, and avoid
+# Emscripten's scanner mixing native Wasm and legacy exception flags.
+set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
+
 if(EMSCRIPTEN)
     # Use "-s ALLOW_MEMORY_GROWTH=1" to allow the WASM heap to grow.
     # https://github.com/emscripten-core/emscripten/blob/38e16464cffc8f886364fe4919a712131a4c9456/src/settings.js#L217

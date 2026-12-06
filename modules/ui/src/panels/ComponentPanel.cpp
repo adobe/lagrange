@@ -58,7 +58,7 @@ void component_panel_system(Registry& registry, Entity window_entity)
     */
     if (ImGui::BeginCombo("##Component", get_pretty_name(panel.selected_type).c_str())) {
         for (auto it : registry.storage()) {
-            const auto& component_type = it.second.type();
+            const auto& component_type = it.second.info();
             // Only show registered components here
             auto type = entt::resolve(component_type);
             if (!type) {
@@ -115,7 +115,7 @@ void component_panel_system(Registry& registry, Entity window_entity)
         for (auto it : registry.storage()) {
             if (!it.second.contains(e)) continue;
 
-            const auto& component_type = it.second.type();
+            const auto& component_type = it.second.info();
             auto type = entt::resolve(component_type);
             if (!type) {
                 if (panel.show_unregistered) {

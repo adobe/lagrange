@@ -25,7 +25,7 @@ lagrange_find_package(TBB CONFIG REQUIRED)
 nanobind_add_module(lagrange_python BACKEND_MODULE nanobind_backend)
 add_library(lagrange::python ALIAS lagrange_python)
 set_target_properties(lagrange_python PROPERTIES
-    FOLDER "${LAGRANGE_IDE_PREFIX}Lagrange/Modules"
+    FOLDER "${LAGRANGE_IDE_PREFIX}Lagrange/Bindings"
     CXX_VISIBILITY_PRESET default)
 
 include(GNUInstallDirs)

@@ -55,6 +55,33 @@ function(lagrange_limit_parallelism)
 
         set_property(GLOBAL PROPERTY JOB_POOLS pool-link=${num_link_jobs})
         set(CMAKE_JOB_POOL_LINK "pool-link" CACHE STRING "Job pool for linking" FORCE)
+
+        # Optimized ASan objects can need far more memory than the core-based -j allows, so cap
+        # compile jobs by RAM. GitHub Actions has its own policy in lagrange_limit_github_actions_parallelism.
+        if(USE_SANITIZER MATCHES "([Aa]ddress)"
+            AND NOT _build_type STREQUAL "debug"
+            AND NOT LAGRANGE_LIMIT_GITHUB_ACTIONS_PARALLELISM)
+            set(_compile_memory 6000) # Peak RSS budget per compile job (MB)
+            set(_heavy_compile_memory 14000) # Peak RSS of the heaviest ASan objects (MB)
+            # Reserve up to a third of RAM for pool-heavy-compile, then split the rest by job budget.
+            math(EXPR num_heavy_compile_jobs "${TOTAL_PHYSICAL_MEMORY} / 3 / ${_heavy_compile_memory}")
+            if(num_heavy_compile_jobs LESS 1)
+                set(num_heavy_compile_jobs 1)
+            endif()
+            math(EXPR num_compile_jobs
+                "(${TOTAL_PHYSICAL_MEMORY} - ${num_heavy_compile_jobs} * ${_heavy_compile_memory}) / ${_compile_memory}")
+            if(num_compile_jobs LESS 1)
+                set(num_compile_jobs 1)
+            endif()
+
+            message(STATUS "Parallelism: Compile job memory budget: ${_compile_memory} MB (ASan)")
+            message(STATUS "Parallelism: Limiting compile pool to ${num_compile_jobs}")
+            message(STATUS "Parallelism: Limiting heavy compile pool to ${num_heavy_compile_jobs}")
+            set_property(GLOBAL APPEND PROPERTY JOB_POOLS
+                pool-compile=${num_compile_jobs}
+                pool-heavy-compile=${num_heavy_compile_jobs})
+            set(CMAKE_JOB_POOL_COMPILE "pool-compile" PARENT_SCOPE)
+        endif()
     endif()
 endfunction()
 
@@ -69,6 +96,14 @@ function(lagrange_limit_github_actions_parallelism)
 
     message(STATUS "Parallelism: Limiting heavy compile pool to ${num_heavy_compile_jobs}")
     set_property(GLOBAL APPEND PROPERTY JOB_POOLS pool-heavy-compile=${num_heavy_compile_jobs})
+endfunction()
+
+# Compile a target with very memory-intensive translation units in pool-heavy-compile, when defined.
+function(lagrange_use_heavy_compile_pool target)
+    get_property(_pools GLOBAL PROPERTY JOB_POOLS)
+    if(_pools MATCHES "(^|;)pool-heavy-compile=")
+        set_property(TARGET ${target} PROPERTY JOB_POOL_COMPILE pool-heavy-compile)
+    endif()
 endfunction()
 
 # If this file is run in script mode, it echoes the number of physical cores for use as

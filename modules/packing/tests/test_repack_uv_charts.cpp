@@ -13,14 +13,15 @@
 
 #include <lagrange/IndexedAttribute.h>
 #include <lagrange/SurfaceMesh.h>
+#include <lagrange/mesh_bbox.h>
 #include <lagrange/packing/repack_uv_charts.h>
+#include <lagrange/uv_mesh.h>
 #include <lagrange/views.h>
 
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
 #include <array>
 #include <cstdint>
-#include <limits>
 #include <string_view>
 #include <vector>
 
@@ -51,21 +52,11 @@ void add_indexed_uv(
 template <typename UVScalar = Scalar>
 std::array<UVScalar, 4> get_uv_bbox(SurfaceMesh<Scalar, Index>& mesh, std::string_view name = "uv")
 {
-    auto& attr = mesh.template get_indexed_attribute<UVScalar>(mesh.get_attribute_id(name));
-    auto values = matrix_view(attr.values());
-    auto indices = attr.indices().get_all();
-    UVScalar min_u = std::numeric_limits<UVScalar>::max();
-    UVScalar min_v = std::numeric_limits<UVScalar>::max();
-    UVScalar max_u = std::numeric_limits<UVScalar>::lowest();
-    UVScalar max_v = std::numeric_limits<UVScalar>::lowest();
-    for (size_t i = 0; i < indices.size(); ++i) {
-        auto idx = indices[i];
-        min_u = std::min(min_u, values(idx, 0));
-        min_v = std::min(min_v, values(idx, 1));
-        max_u = std::max(max_u, values(idx, 0));
-        max_v = std::max(max_v, values(idx, 1));
-    }
-    return {min_u, min_v, max_u, max_v};
+    UVMeshOptions options;
+    options.uv_attribute_name = name;
+    const auto uv_mesh = uv_mesh_view<Scalar, Index, UVScalar>(mesh, options);
+    const auto bbox = mesh_bbox<2>(uv_mesh);
+    return {bbox.min().x(), bbox.min().y(), bbox.max().x(), bbox.max().y()};
 }
 
 } // namespace
@@ -202,6 +193,22 @@ TEST_CASE("repack_uv_charts: multiple charts", "[packing][repack]")
         packing::RepackOptions opts;
         opts.chart_attribute_name = "@chart_id";
         packing::repack_uv_charts(mesh, opts);
+
+        auto& attr = mesh.get_indexed_attribute<Scalar>(mesh.get_attribute_id("uv"));
+        CHECK(attr.values().get_num_elements() == 6);
+
+        UVMeshOptions uv_options;
+        uv_options.uv_attribute_name = "uv";
+        const auto uv_mesh = uv_mesh_view(mesh, uv_options);
+        const auto uv_values = vertex_view(uv_mesh);
+        auto facet_bbox = [&](Index f) {
+            Eigen::AlignedBox<Scalar, 2> bbox;
+            for (Index v : uv_mesh.get_facet_vertices(f)) {
+                bbox.extend(uv_values.row(v).transpose());
+            }
+            return bbox;
+        };
+        CHECK_FALSE(facet_bbox(0).intersects(facet_bbox(1)));
 
         auto bbox = get_uv_bbox(mesh);
         CHECK(bbox[0] >= -1e-6);

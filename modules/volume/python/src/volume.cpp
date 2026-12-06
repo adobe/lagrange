@@ -186,7 +186,11 @@ openvdb::GridBase::Ptr grid_from_data(std::variant<fs::path, nb::bytes> input_pa
             // retire...)
             std::istrstream istr(input_buffer->c_str(), input_buffer->size());
             LA_IGNORE_DEPRECATION_WARNING_END
+#if OPENVDB_LIBRARY_MAJOR_VERSION_NUMBER >= 14
+            openvdb::io::Stream strm(istr);
+#else
             openvdb::io::Stream strm(istr, false /* delayLoad */);
+#endif
             auto grids = strm.getGrids();
             la_runtime_assert(
                 grids && grids->size() == 1,

@@ -30,6 +30,10 @@ function(lagrange_find_package name)
         zstd
     )
 
+    # Import all targets found below globally: third-party projects (e.g. optimtools) guard on
+    # if(TARGET TBB::tbb) and would otherwise build their own copy of the dependency from source.
+    set(CMAKE_FIND_PACKAGE_TARGETS_GLOBAL ON)
+
     # Defer to find_package() if desired. In the future we will switch to a dependency provider.
     if(LAGRANGE_USE_FIND_PACKAGE AND ${name} IN_LIST maybe_external_packages)
         if(${name} STREQUAL TBB)
@@ -46,6 +50,7 @@ function(lagrange_find_package name)
             endif()
         elseif(${name} STREQUAL algcmake)
             find_package(${name} ${ARGN})
+            # algcmake is a set of modules included by name; its config extends CMAKE_MODULE_PATH.
             set(CMAKE_MODULE_PATH ${CMAKE_MODULE_PATH} PARENT_SCOPE)
         else()
             find_package(${name} ${ARGN})
@@ -59,6 +64,26 @@ function(lagrange_find_package name)
         endif()
         if(${name} STREQUAL OpenSubdiv)
             target_compile_definitions(OpenSubdiv::osdCPU_static INTERFACE _USE_MATH_DEFINES)
+        endif()
+
+        # Record the call so the installed package config can re-find this dependency. algcmake
+        # only provides CMake modules for building anorigami, so consumers don't need it.
+        # REQUIRED and GLOBAL are left to find_dependency() and the consumer.
+        if(${name}_FOUND AND NOT ${name} STREQUAL algcmake)
+            set(dependency_args_raw ${name} ${ARGN})
+            list(REMOVE_ITEM dependency_args_raw REQUIRED GLOBAL)
+            set(dependency_args)
+            foreach(arg IN LISTS dependency_args_raw)
+                if(arg MATCHES "[^A-Za-z0-9_.:/+-]")
+                    string(REGEX REPLACE "([\\\\\"$])" "\\\\\\1" arg "${arg}")
+                    set(arg "\"${arg}\"")
+                endif()
+                list(APPEND dependency_args "${arg}")
+            endforeach()
+            list(JOIN dependency_args " " dependency_args)
+            set_property(GLOBAL APPEND PROPERTY LAGRANGE_FIND_DEPENDENCIES
+                "find_dependency(${dependency_args})"
+            )
         endif()
     elseif(NOT LAGRANGE_FIND_PACKAGE_FALLBACK)
         message(FATAL_ERROR
@@ -81,4 +106,27 @@ function(lagrange_find_package name)
         endif()
     endif()
 
+endfunction()
+
+# Configure the Lagrange package config file `input` into `output`.
+# - Adds the find_dependency() calls recorded by lagrange_find_package(). Only dependencies that
+#   were found via find_package() are added; recipe-built dependencies are not.
+# - Finds AnorigamiSDK only if lagrange::anorigami is installed.
+# Called deferred at the end of the top-level directory, so modules included after Lagrange's own
+# CMakeLists.txt (e.g. via lagrange_include_modules()) are covered too. Values are passed as
+# arguments since the top-level directory may belong to a parent project.
+function(lagrange_configure_package_config input output config_targets_file)
+    get_property(dependencies GLOBAL PROPERTY LAGRANGE_FIND_DEPENDENCIES)
+    list(REMOVE_DUPLICATES dependencies)
+    list(JOIN dependencies "\n" LAGRANGE_CONFIG_FIND_DEPENDENCIES)
+
+    set(LAGRANGE_CONFIG_WITH_ANORIGAMI OFF)
+    if(TARGET lagrange_anorigami)
+        get_target_property(installed lagrange_anorigami LAGRANGE_MODULE_INSTALL_COMPONENTS)
+        if(installed)
+            set(LAGRANGE_CONFIG_WITH_ANORIGAMI ON)
+        endif()
+    endif()
+
+    configure_file("${input}" "${output}" @ONLY)
 endfunction()

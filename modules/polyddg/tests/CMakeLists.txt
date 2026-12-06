@@ -12,4 +12,4 @@
 lagrange_add_test()
 
 lagrange_include_modules(primitive)
-target_link_libraries(test_lagrange_polyddg PRIVATE lagrange::primitive)
+target_link_libraries(test_lagrange_polyddg PRIVATE lagrange::primitive lagrange::solver)

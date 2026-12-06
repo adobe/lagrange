@@ -19,7 +19,7 @@ include(CPM)
 CPMAddPackage(
     NAME Misha
     GITHUB_REPOSITORY jdumas/Misha
-    GIT_TAG 9255c0e15139d95208e3b61098c6e01c72a7a968 # adobe/lagrange branch
+    GIT_TAG 957755c653652046796565e16935be0fc249ff63 # adobe/lagrange branch
 )
 
 add_library(misha::misha INTERFACE IMPORTED GLOBAL)

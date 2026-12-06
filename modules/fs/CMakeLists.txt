@@ -19,8 +19,6 @@ target_link_libraries(lagrange_fs PUBLIC
     lagrange::core
 )
 
-target_compile_features(lagrange_fs PUBLIC cxx_std_17)
-
 # 3. unit tests and examples
 if(LAGRANGE_UNIT_TESTS)
     add_subdirectory(tests)

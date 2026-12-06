@@ -18,7 +18,7 @@ include(CPM)
 CPMAddPackage(
     NAME ufbx
     GITHUB_REPOSITORY ufbx/ufbx
-    GIT_TAG v0.21.3
+    GIT_TAG 26a482ae66871d7de36eb722aa060bce95bce274 # v0.23.1
 )
 
 include(GNUInstallDirs)

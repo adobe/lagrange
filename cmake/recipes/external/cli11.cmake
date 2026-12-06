@@ -19,7 +19,7 @@ include(CPM)
 CPMAddPackage(
     NAME cli11
     GITHUB_REPOSITORY CLIUtils/CLI11
-    GIT_TAG v2.4.2
+    GIT_TAG cbd58a3696887b34c70949aef21a71735a0c2ad5 # v2.7.2
 )
 
 set_target_properties(CLI11 PROPERTIES FOLDER third_party)

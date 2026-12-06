@@ -16,7 +16,17 @@ function(lagrange_add_python_binding)
     get_filename_component(module_path "${CMAKE_CURRENT_SOURCE_DIR}/.." REALPATH)
     get_filename_component(module_name "${module_path}" NAME)
 
-    lagrange_include_modules(python)
+    # Create the lagrange_python aggregate target on first use.
+    if(NOT TARGET lagrange_python)
+        get_property(lagrange_module_path GLOBAL PROPERTY __lagrange_module_path)
+        get_property(lagrange_source_dir GLOBAL PROPERTY __lagrange_source_dir)
+        get_property(lagrange_binary_dir GLOBAL PROPERTY __lagrange_binary_dir)
+        set(CMAKE_MODULE_PATH ${lagrange_module_path})
+        add_subdirectory(
+            ${lagrange_source_dir}/bindings/python
+            ${lagrange_binary_dir}/bindings/lagrange_python
+        )
+    endif()
 
     # Create interface target for python binding.
     file(GLOB_RECURSE SRC_FILES "*.cpp" "*.h")

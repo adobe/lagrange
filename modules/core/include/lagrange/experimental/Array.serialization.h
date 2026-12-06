@@ -128,7 +128,7 @@ std::unique_ptr<ArrayBase> deserialize_array(Archive& ar)
  * This method provide serialization and deserialization capabilities to generic
  * array.
  *
- * @param array  Generic array pointer.
+ * @param arr    Generic array pointer.
  * @param ar     An Archive object.
  */
 template <typename Archive>
@@ -145,7 +145,7 @@ void serialize(std::shared_ptr<ArrayBase>& arr, Archive& ar)
  * This method provide serialization and deserialization capabilities to generic
  * array.
  *
- * @param array  Generic array pointer.
+ * @param arr    Generic array pointer.
  * @param ar     An Archive object.
  */
 template <typename Archive>

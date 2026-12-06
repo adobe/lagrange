@@ -106,7 +106,7 @@ endif()
 # Since VCPKG_INSTALLED_DIR is not defined yet before the first project() call,
 # we use CMAKE_TOOLCHAIN_FILE to detect if we use vcpkg...
 if(LAGRANGE_TOPLEVEL_PROJECT AND NOT DEFINED CMAKE_TOOLCHAIN_FILE)
-    set(CMAKE_OSX_DEPLOYMENT_TARGET "13.0" CACHE STRING "Minimum OS X deployment version")
+    set(CMAKE_OSX_DEPLOYMENT_TARGET "14.0" CACHE STRING "Minimum OS X deployment version")
 endif()
 
 # Generates a `compile_commands.json` that can be used for autocompletion
@@ -241,9 +241,6 @@ else()
     set(LAGRANGE_USE_FIND_PACKAGE_DEFAULT OFF)
 endif()
 
-# Default to Embree 4
-option(LAGRANGE_WITH_EMBREE_3 "Use Embree3 with Lagrange" OFF)
-
 if(EMSCRIPTEN)
     set(LAGRANGE_DISABLE_FPE_DEFAULT ON)
 else()
@@ -296,9 +293,10 @@ if(BUILD_SHARED_LIBS)
     )
 endif()
 
-# Force LAGRANGE_MODULE_PYTHON when LAGRANGE_ALL is set
-if(LAGRANGE_ALL)
-    set(LAGRANGE_MODULE_PYTHON ON)
+# Python bindings (nanobind)
+option(LAGRANGE_BINDINGS_PYTHON "Build Python bindings" OFF)
+if(LAGRANGE_BINDINGS_PYTHON AND NOT LAGRANGE_TOPLEVEL_PROJECT)
+    message(FATAL_ERROR "LAGRANGE_BINDINGS_PYTHON is only supported when Lagrange is the top-level project.")
 endif()
 
 # Specific override for building on Jenkins
@@ -325,7 +323,7 @@ set(LAGRANGE_WEBSITE_REPO "" CACHE FILEPATH "Path to the website repository for 
 
 # Set default minimum C++ standard
 if(LAGRANGE_TOPLEVEL_PROJECT)
-    set(CMAKE_CXX_STANDARD 17 CACHE STRING "C++ standard version to compile with")
+    set(CMAKE_CXX_STANDARD 20 CACHE STRING "C++ standard version to compile with")
     set(CMAKE_CXX_STANDARD_REQUIRED ON CACHE BOOL "Whether the C++ standard version is a requirement")
     set(CMAKE_CXX_EXTENSIONS OFF CACHE BOOL "Whether compiler specific extensions are requested")
 endif()
@@ -358,8 +356,8 @@ foreach(target IN ITEMS Lagrange_DynamicVersion Lagrange_GitHash Lagrange_Versio
     endif()
 endforeach()
 
-# When building python module, compile MKL/TBB as a shared library
-if(LAGRANGE_MODULE_PYTHON OR LAGRANGE_ALL OR BUILD_SHARED_LIBS)
+# When building python bindings, compile MKL/TBB as a shared library
+if(LAGRANGE_BINDINGS_PYTHON OR BUILD_SHARED_LIBS)
     set(MKL_LINKING "dynamic" CACHE STRING "Linking strategy to use with MKL (static, dynamic or sdl)")
     option(TBB_PREFER_STATIC    "Build with static TBB"     OFF)
 endif()
@@ -373,8 +371,7 @@ if(NOT EMSCRIPTEN AND (
     (LAGRANGE_ALL AND NOT LAGRANGE_NO_INTERNAL))
 )
     # When building anorigami module, we also need to compile tbbmalloc
-    option(TBB_BUILD_TBBMALLOC "Build TBB malloc library"  ON) # TBB 2020 option
-    option(TBBMALLOC_BUILD "Enable tbbmalloc build" ON) # OneTBB 2021 option
+    option(TBBMALLOC_BUILD "Enable tbbmalloc build" ON)
 
     # We need to compile MKL/TBB as a shared library
     set(MKL_LINKING "dynamic" CACHE STRING "Linking strategy to use with MKL (static, dynamic or sdl)")
@@ -391,6 +388,11 @@ if(LAGRANGE_TOPLEVEL_PROJECT)
     # https://gitlab.kitware.com/cmake/cmake/-/issues/25042
     if(MSVC)
         enable_language(ASM ASM_MASM)
+    endif()
+
+    # GLFW enables OBJC only in its own directory, leaving SAL's Objective-C sources without rules.
+    if(APPLE)
+        enable_language(OBJC)
     endif()
 endif()
 
@@ -524,8 +526,18 @@ if(LAGRANGE_INSTALL)
     )
 
     include(CMakePackageConfigHelpers)
-    configure_file("${project_config_in}" "${project_config_out}" @ONLY)
-
     write_basic_package_version_file("${version_config_file}" COMPATIBILITY SameMajorVersion)
-    install(FILES "${project_config_out}" "${version_config_file}" DESTINATION "${export_dest_dir}")
+
+    # Deferred to the end of the top-level directory to see all later modules. EVAL CODE expands
+    # the arguments now; deferred ones would be evaluated in the parent project's scope.
+    cmake_language(EVAL CODE "
+        cmake_language(DEFER DIRECTORY [[${CMAKE_SOURCE_DIR}]]
+            CALL lagrange_configure_package_config
+                [[${project_config_in}]] [[${project_config_out}]] [[${config_targets_file}]]
+        )
+    ")
+
+    install(FILES "${project_config_out}" "${version_config_file}"
+        DESTINATION "${export_dest_dir}"
+    )
 endif()

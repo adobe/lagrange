@@ -26,7 +26,7 @@ block()
     CPMAddPackage(
         NAME clipper2
         GITHUB_REPOSITORY AngusJohnson/Clipper2
-        GIT_TAG Clipper2_1.4.0
+        GIT_TAG 21ebba05db8894f0c7217ad35ea518080f324946 # Clipper2_2.0.1
         SOURCE_SUBDIR CPP
     )
 endblock()
@@ -41,3 +41,11 @@ target_include_directories(Clipper2 PUBLIC
 
 set_target_properties(Clipper2 PROPERTIES FOLDER third_party)
 set_target_properties(Clipper2Z PROPERTIES FOLDER third_party)
+
+# Clipper2 2.0.1 builds with -Werror and reads an uninitialized error code (fixed upstream in 6a36be1c8).
+# TODO: Remove this flag once Clipper2 is upgraded past 2.0.1.
+if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+    foreach(name IN ITEMS Clipper2 Clipper2Z)
+        target_compile_options(${name} PRIVATE -Wno-error=maybe-uninitialized)
+    endforeach()
+endif()

@@ -8,6 +8,9 @@ on:
     branches:
       - main
 
+permissions:
+  contents: read
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
@@ -15,6 +18,14 @@ concurrency:
 env:
   CTEST_OUTPUT_ON_FAILURE: ON
   CTEST_PARALLEL_LEVEL: 1
+  # Public HTTPS clones may require authentication during GitHub traffic spikes.
+  # Keep the credential in the job environment, not in URLs or Git config files.
+  GITHUB_TOKEN: ${{ github.token }}
+  GIT_CONFIG_COUNT: "2"
+  GIT_CONFIG_KEY_0: credential.https://github.com.helper
+  GIT_CONFIG_VALUE_0: ""
+  GIT_CONFIG_KEY_1: credential.https://github.com.helper
+  GIT_CONFIG_VALUE_1: '!f() { echo username=x-access-token; echo "password=$GITHUB_TOKEN"; }; f'
 
 jobs:
   ####################
@@ -196,6 +207,7 @@ jobs:
             -DCMAKE_BUILD_TYPE=${{ matrix.config }} \
             -DLAGRANGE_JENKINS=ON \
             -DLAGRANGE_ALL=ON \
+            -DLAGRANGE_BINDINGS_PYTHON=ON \
             -DLAGRANGE_LIMIT_PARALLELISM=ON \
             -DLAGRANGE_LIMIT_GITHUB_ACTIONS_PARALLELISM=ON \
             -DOPENVDB_CORE_SHARED=ON \
@@ -333,6 +345,7 @@ jobs:
             -DCMAKE_BUILD_TYPE=${{ matrix.config }} `
             -DLAGRANGE_JENKINS=ON `
             -DLAGRANGE_ALL=ON `
+            -DLAGRANGE_BINDINGS_PYTHON=ON `
             -DLAGRANGE_POLYSCOPE_MOCK_BACKEND=ON `
             -DEMBREE_MAX_ISA=AVX2 `
             -B ${{ env.BUILD_DIR }} `
@@ -348,6 +361,7 @@ jobs:
             -DCMAKE_BUILD_TYPE=${{ matrix.config }} `
             -DLAGRANGE_JENKINS=ON `
             -DLAGRANGE_ALL=ON `
+            -DLAGRANGE_BINDINGS_PYTHON=ON `
             -DLAGRANGE_POLYSCOPE_MOCK_BACKEND=ON `
             -DPython_EXECUTABLE="$env:PYTHON_ARM64_EXE" `
             -DPython_FIND_REGISTRY=NEVER `

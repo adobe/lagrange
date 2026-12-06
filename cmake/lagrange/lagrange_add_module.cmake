@@ -63,7 +63,7 @@ function(lagrange_add_module_component module_name)
     if(module_type STREQUAL "SHARED_LIBRARY")
         target_compile_definitions(${component_target} PRIVATE "lagrange_${module_name}_EXPORTS")
     endif()
-    target_compile_features(${component_target} PUBLIC cxx_std_17)
+    target_compile_features(${component_target} PUBLIC cxx_std_20)
     lagrange_add_warnings(${component_target})
     target_code_coverage(${component_target} PUBLIC AUTO ALL EXCLUDE "${FETCHCONTENT_BASE_DIR}/*")
 
@@ -122,7 +122,7 @@ function(lagrange_add_module)
         $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
     )
 
-    target_compile_features(lagrange_${module_name} ${module_scope} cxx_std_17)
+    target_compile_features(lagrange_${module_name} ${module_scope} cxx_std_20)
 
     lagrange_add_warnings(lagrange_${module_name})
 

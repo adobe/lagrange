@@ -19,7 +19,7 @@ include(CPM)
 CPMAddPackage(
     NAME metis
     GITHUB_REPOSITORY KarypisLab/METIS
-    GIT_TAG        94c03a6e2d1860128c2d0675cbbb86ad4f261256
+    GIT_TAG        f5ae915a84d3bbf1508b529af90292dd7085b9ec # v5.2.1
     DOWNLOAD_ONLY ON
 )
 

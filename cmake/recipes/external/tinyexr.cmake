@@ -21,7 +21,7 @@ include(CPM)
 CPMAddPackage(
     NAME tinyexr
     GITHUB_REPOSITORY syoyo/tinyexr
-    GIT_TAG v1.0.7
+    GIT_TAG eb0ba07f44a33e1ce5bc0fb74142a3a6558f0661 # v3.3.0
     DOWNLOAD_ONLY ON
 )
 

@@ -27,6 +27,8 @@ block()
         NAME WindingNumber
         GITHUB_REPOSITORY jdumas/WindingNumber
         GIT_TAG 81443613dd2ab66000249401f10589f9794dc048
+        # Explicitly construct SIMD wrappers to support MSVC ARM64's NEON types.
+        PATCHES winding_number.patch
     )
 endblock()
 

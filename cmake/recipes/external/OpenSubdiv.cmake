@@ -45,7 +45,7 @@ block()
     CPMAddPackage(
         NAME opensubdiv
         GITHUB_REPOSITORY PixarAnimationStudios/OpenSubdiv
-        GIT_TAG v3_6_0
+        GIT_TAG 1d90921ea32b9dcae31d30b907cbacefc0c616bf # v3_8_0
     )
 
     # Note: OpenSubdiv doesn't support being compiled as a shared library on Windows:

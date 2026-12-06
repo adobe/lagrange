@@ -98,10 +98,11 @@ auto load_mesh_obj(const fs::path& filename, const LoadOptions& options = {})
     -> ObjReaderResult<typename MeshType::Scalar, typename MeshType::Index>;
 
 /**
- * Loads a .obj mesh from a file.
+ * Loads a .obj mesh from streams.
  *
- * @param[in]  input_stream The stream to read data from.
- * @param[in]  options      Optional configuration for the loader.
+ * @param[in]  input_stream_obj The stream to read mesh data from.
+ * @param[in]  input_stream_mtl The stream to read material data from.
+ * @param[in]  options          Optional configuration for the loader.
  *
  * @tparam     MeshType     Mesh type to load.
  *

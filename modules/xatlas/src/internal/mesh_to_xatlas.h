@@ -94,6 +94,8 @@ struct UvMeshAdapter
 /// Build a UV adapter from a triangle mesh's existing indexed UV attribute. Throws
 /// `lagrange::Error` if the mesh is not triangular or the named attribute is missing/invalid.
 ///
+/// @param mesh                 Triangle mesh with indexed UVs to repack.
+/// @param uv_attribute_name    Name of the indexed UV attribute to repack.
 /// @param chart_attribute_name  Optional per-facet chart id attribute. When non-empty, its values
 ///                              are copied into `face_materials` so xatlas pins each island to its
 ///                              own chart instead of re-floodfilling charts from UV adjacency.

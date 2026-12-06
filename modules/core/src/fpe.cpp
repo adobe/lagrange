@@ -13,6 +13,12 @@
 
 #include <lagrange/utils/build.h>
 
+// The CMake FPE support check compiles this file alone, without TBB, so it leaves out with_fpe().
+#if !defined(LAGRANGE_FPE_SUPPORT_CHECK) && !defined(LA_DISABLE_FPE)
+    #include <tbb/parallel_for.h>
+    #include <tbb/task_arena.h>
+#endif
+
 #if defined(LA_DISABLE_FPE)
 
 namespace lagrange {
@@ -193,5 +199,81 @@ void disable_fpe()
 #else
 
     #pragma error("Unsupported OS")
+
+#endif
+
+#if !defined(LAGRANGE_FPE_SUPPORT_CHECK)
+
+namespace lagrange {
+
+    #if defined(LA_DISABLE_FPE)
+
+void with_fpe(function_ref<void()> func)
+{
+    func();
+}
+
+    #else
+
+namespace {
+
+        #if LAGRANGE_TARGET_OS(WINDOWS)
+
+using FpState = unsigned int;
+
+FpState save_fp_state()
+{
+    unsigned int state = 0;
+    _controlfp_s(&state, 0, 0);
+    return state;
+}
+
+void restore_fp_state(FpState state)
+{
+    _clearfp();
+    _controlfp_s(nullptr, state, _MCW_EM);
+}
+
+        #else
+
+using FpState = fenv_t;
+
+FpState save_fp_state()
+{
+    fenv_t env;
+    fegetenv(&env);
+    return env;
+}
+
+void restore_fp_state(const FpState& env)
+{
+    fesetenv(&env);
+}
+
+        #endif
+
+struct FpStateGuard
+{
+    FpState state = save_fp_state();
+    ~FpStateGuard() { restore_fp_state(state); }
+};
+
+} // namespace
+
+void with_fpe(function_ref<void()> func)
+{
+    // A thread captures its FP environment for TBB the first time it uses TBB: do that before
+    // enabling traps, then give the traps to a local arena so they end with it.
+    tbb::parallel_for(0, 1, [](int) {});
+    FpStateGuard guard;
+    enable_fpe();
+    tbb::task_arena arena;
+    arena.initialize();
+    arena.execute([&] { func(); });
+}
+
+    #endif
+
+} // namespace lagrange
 
 #endif

@@ -13,6 +13,7 @@
 
 #include <lagrange/SurfaceMesh.h>
 #include <lagrange/geodesic/api.h>
+#include <lagrange/utils/span.h>
 
 #include <array>
 #include <functional>
@@ -73,6 +74,29 @@ struct LA_GEODESIC_API SingleSourceGeodesicResult
 
     /// The attribute id of the polar angle attribute, if available.
     AttributeId polar_angle_id = invalid_attribute_id();
+};
+
+///
+/// Options for multi-source geodesic computations.
+///
+struct LA_GEODESIC_API MultiSourceGeodesicOptions
+{
+    /// The maximum geodesic distance from the source vertices to consider.
+    ///
+    /// @note Negative value means there is no limit, and the entire mesh will be considered.
+    double radius = -1.0;
+
+    /// The name of the output attribute to store the geodesic distance.
+    std::string_view output_geodesic_attribute_name = "@geodesic_distance";
+};
+
+///
+/// Result of a multi-source geodesic computation.
+///
+struct LA_GEODESIC_API MultiSourceGeodesicResult
+{
+    /// The attribute id of the geodesic distance attribute.
+    AttributeId geodesic_distance_id = invalid_attribute_id();
 };
 
 ///
@@ -200,6 +224,25 @@ public:
     ///
     virtual GeodesicPathResult<Scalar, Index> point_to_point_geodesic_path(
         const PointToPointGeodesicPathOptions& options);
+
+    ///
+    /// Computes the geodesic distance from a set of source vertices to each vertex on the mesh.
+    ///
+    /// The distance at each vertex is the distance to the closest source vertex.
+    ///
+    /// @param[in]  source_vertices  Indices of the source vertices.
+    /// @param[in]  options          Input options for multi-source geodesic computation.
+    ///
+    /// @return     The attribute id of the computed geodesic distance attribute.
+    ///
+    /// @throws     lagrange::Error if the engine does not support multi-source computation.
+    ///
+    /// @note       Not all engines support multi-source computation. The default implementation
+    ///             throws an exception. Currently, only GeodesicEngineMMP supports it.
+    ///
+    virtual MultiSourceGeodesicResult multi_source_geodesic(
+        span<const Index> source_vertices,
+        const MultiSourceGeodesicOptions& options = {});
 
 protected:
     const Mesh& mesh() const { return m_mesh.get(); }

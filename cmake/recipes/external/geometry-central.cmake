@@ -27,28 +27,21 @@ if(NOT TARGET nanoflann)
 endif()
 
 include(CPM)
-block(PROPAGATE geometry-central_SOURCE_DIR)
+block()
     if(WIN32)
         # Auto-exported vtables need dllimport in geometry-central's delegating constructors.
         set(BUILD_SHARED_LIBS OFF)
     endif()
     CPMAddPackage(
         NAME geometry-central
-        GITHUB_REPOSITORY jdumas/geometry-central
-        GIT_TAG fcba48bfe8fa419c5469937ce9d77feccc69ebed
+        GITHUB_REPOSITORY nmwsharp/geometry-central
+        GIT_TAG 019669ddabda05e0f71fa3587cfb3c1dadf19cb8
     )
 endblock()
 
 set_target_properties(geometry-central PROPERTIES FOLDER third_party)
 add_library(geometry-central::geometry-central ALIAS geometry-central)
 set_target_properties(geometry-central PROPERTIES POSITION_INDEPENDENT_CODE ON)
-
-# Install rules
-set(CMAKE_INSTALL_DEFAULT_COMPONENT_NAME geometry-central)
-install(DIRECTORY ${geometry-central_SOURCE_DIR} DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
-install(TARGETS geometry-central EXPORT GeometryCentral_Targets)
-install(EXPORT GeometryCentral_Targets DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/geometry-central
-    NAMESPACE geometry-central::)
 
 if("${CMAKE_CXX_COMPILER_ID}" STREQUAL "AppleClang" OR
     "${CMAKE_CXX_COMPILER_ID}" STREQUAL "Clang")

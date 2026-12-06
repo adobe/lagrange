@@ -32,6 +32,6 @@ if(LAGRANGE_EXAMPLES)
     add_subdirectory(examples)
 endif()
 
-if(LAGRANGE_MODULE_PYTHON)
+if(LAGRANGE_BINDINGS_PYTHON)
     add_subdirectory(python)
 endif()
