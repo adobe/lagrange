@@ -149,7 +149,9 @@ function(openvdb_import_target)
         NAME openvdb
         GITHUB_REPOSITORY AcademySoftwareFoundation/openvdb
         GIT_TAG f28614d90ce02736865e5db1da10b931f78e67a3 # master after v14.0.0, with PR #2416
-        PATCHES OpenVDB.patch # https://github.com/AcademySoftwareFoundation/openvdb/pull/2439
+        # https://github.com/AcademySoftwareFoundation/openvdb/pull/2439
+        # https://github.com/AcademySoftwareFoundation/openvdb/pull/2440
+        PATCHES OpenVDB.patch
     )
 
     unignore_package(TBB)
