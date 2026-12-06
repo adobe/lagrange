@@ -1,0 +1,2 @@
+# Keep dependency patches usable by Windows patch tools.
+*.patch text eol=lf whitespace=-blank-at-eol

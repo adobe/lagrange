@@ -7,7 +7,7 @@ diff --git a/VM_SIMD.h b/VM_SIMD.h
 -    SYS_FORCE_INLINE v4uu toSignedInt() const { return VM_INT(vector); }
 +    SYS_FORCE_INLINE v4uu toUnsignedInt() const { return v4uu(VM_INT(vector)); }
 +    SYS_FORCE_INLINE v4uu toSignedInt() const { return v4uu(VM_INT(vector)); }
-
+ 
      v4uu floor() const
      {
          VM_P_FLOOR();
@@ -16,5 +16,5 @@ diff --git a/VM_SIMD.h b/VM_SIMD.h
          VM_E_FLOOR();
          return result;
      }
-
+ 
      /// Returns the integer part of this float, this becomes the
