@@ -12,5 +12,5 @@ index 9b85adb70..8c16d730a 100644
      __forceinline const __m128d m128d() const { return _mm_castps_pd(v); }
 -    #endif
  #endif
-
+ 
      __forceinline vboolf(bool a)
