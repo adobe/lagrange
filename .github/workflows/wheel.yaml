@@ -8,6 +8,9 @@ on:
     types:
       - published
 
+permissions:
+  contents: read
+
 jobs:
   build_wheel:
     strategy:
@@ -17,6 +20,14 @@ jobs:
 
     name: ${{matrix.os}}
     runs-on: ${{matrix.os}}
+    env:
+      # Authenticate public dependency clones without persisting the job token.
+      GITHUB_TOKEN: ${{ github.token }}
+      GIT_CONFIG_COUNT: "2"
+      GIT_CONFIG_KEY_0: credential.https://github.com.helper
+      GIT_CONFIG_VALUE_0: ""
+      GIT_CONFIG_KEY_1: credential.https://github.com.helper
+      GIT_CONFIG_VALUE_1: '!f() { echo username=x-access-token; echo "password=$GITHUB_TOKEN"; }; f'
 
     steps:
       - name: Checkout
@@ -50,6 +61,10 @@ jobs:
           CIBW_BUILD: "cp311-*"
           CIBW_BUILD_FRONTEND: "build[uv]"
           CIBW_ARCHS_LINUX: auto64
+          # Pass Git authentication into cibuildwheel's manylinux container too.
+          CIBW_ENVIRONMENT_PASS_LINUX: >-
+            GITHUB_TOKEN GIT_CONFIG_COUNT GIT_CONFIG_KEY_0 GIT_CONFIG_VALUE_0
+            GIT_CONFIG_KEY_1 GIT_CONFIG_VALUE_1
           CIBW_ARCHS_WINDOWS: auto64
           # cibuildwheel 4 enables delvewheel repair on Windows by default.
           # Recognize the OpenVDB/TBB DLLs CMake already bundles and check their dependencies.
