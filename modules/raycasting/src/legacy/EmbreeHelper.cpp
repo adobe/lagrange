@@ -11,11 +11,7 @@
  */
 
 #ifdef LAGRANGE_ENABLE_LEGACY_FUNCTIONS
-    #ifdef LAGRANGE_WITH_EMBREE_3
-        #include <embree3/rtcore.h>
-    #else
-        #include <embree4/rtcore.h>
-    #endif
+    #include <embree4/rtcore.h>
 
     #include <lagrange/raycasting/EmbreeHelper.h>
     #include <lagrange/utils/assert.h>

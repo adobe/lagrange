@@ -206,4 +206,36 @@ describe("primitive", () => {
     expect(mesh.getNumFacets()).toBeGreaterThan(0);
     mesh.delete();
   });
+
+  // Regression: SmallVector handed out storage owned by a temporary allocator copy, which corrupted
+  // memory when combining primitive parts (crashes depended on the bevel radius).
+  test("rounded primitives with a range of bevel radii", () => {
+    for (const bevelRadius of [0, 0.01, 0.1, 0.2, 0.23, 0.3, 0.49, 0.5, 0.75]) {
+      for (const bevelSegments of [1, 4, 8]) {
+        const cube = lagrange.primitive.generateRoundedCube({
+          bevelRadius,
+          bevelSegments,
+        });
+        expect(cube.getNumVertices()).toBeGreaterThan(0);
+        expect(cube.isTriangleMesh()).toBe(true);
+        cube.delete();
+
+        const plane = lagrange.primitive.generateRoundedPlane({
+          bevelRadius,
+          bevelSegments,
+        });
+        expect(plane.getNumVertices()).toBeGreaterThan(0);
+        plane.delete();
+
+        const cone = lagrange.primitive.generateRoundedCone({
+          bevelRadiusTop: bevelRadius / 2,
+          bevelRadiusBottom: bevelRadius / 2,
+          bevelSegmentsTop: bevelSegments,
+          bevelSegmentsBottom: bevelSegments,
+        });
+        expect(cone.getNumVertices()).toBeGreaterThan(0);
+        cone.delete();
+      }
+    }
+  });
 });

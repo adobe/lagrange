@@ -18,14 +18,13 @@
 #include <catch2/reporters/catch_reporter_event_listener.hpp>
 #include <catch2/reporters/catch_reporter_registrars.hpp>
 
-#if __has_include(<tbb/version.h>)
-    #include <tbb/version.h>
-#endif
+#include <tbb/global_control.h>
+
+#include <tbb/version.h>
 
 // task_scheduler_handle(attach) requires oneTBB 2021.6+.
-#if !LAGRANGE_TARGET_OS(WASM) && defined(TBB_INTERFACE_VERSION) && TBB_INTERFACE_VERSION >= 12060
+#if !LAGRANGE_TARGET_OS(WASM) && TBB_INTERFACE_VERSION >= 12060
     #define LAGRANGE_TESTING_JOIN_TBB_WORKERS
-    #include <tbb/global_control.h>
 #endif
 
 #ifdef LAGRANGE_WITH_CPPTRACE
@@ -38,6 +37,7 @@
 
 #include <cstdlib>
 #include <new>
+#include <optional>
 
 namespace {
 
@@ -88,6 +88,8 @@ int main(int argc, char* argv[])
 {
     lagrange::testing::disable_windows_error_dialogs();
 
+    std::optional<tbb::global_control> thread_limit;
+
 #ifdef LAGRANGE_TESTING_JOIN_TBB_WORKERS
     // Join TBB workers before exit: detaching them races with their exit in glibc < 2.43.
     // See https://sourceware.org/bugzilla/show_bug.cgi?id=19951
@@ -98,15 +100,26 @@ int main(int argc, char* argv[])
     Catch::Session session;
     int log_level = spdlog::level::warn;
     bool fpe_flag = false;
+    int num_threads = 0;
 
     auto cli = session.cli() |
                Catch::Clara::Opt(log_level, "log level")["-l"]["--log-level"]("Log level") |
-               Catch::Clara::Opt(fpe_flag, "use fpe")["--enable-fpe"]("Enable FPE");
+               Catch::Clara::Opt(fpe_flag, "use fpe")["--enable-fpe"]("Enable FPE") |
+               Catch::Clara::Opt(num_threads, "thread count")["--num-threads"](
+                   "Maximum parallelism (0: default)");
 
     session.cli(cli);
 
     if (auto ret = session.applyCommandLine(argc, argv)) {
         return ret;
+    }
+
+    if (num_threads < 0) {
+        lagrange::logger().error("Thread count must be nonnegative");
+        return EXIT_FAILURE;
+    }
+    if (num_threads > 0) {
+        thread_limit.emplace(tbb::global_control::max_allowed_parallelism, num_threads);
     }
 
     log_level = std::max(0, std::min(6, log_level));

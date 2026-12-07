@@ -22,7 +22,7 @@ include(CPM)
 CPMAddPackage(
     NAME fmt
     GITHUB_REPOSITORY fmtlib/fmt
-    GIT_TAG 12.1.0
+    GIT_TAG 1be298e1bd68957e4cd352e1f676f00e07dcfb57 # 12.2.0
 )
 
 set_target_properties(fmt PROPERTIES POSITION_INDEPENDENT_CODE ON)

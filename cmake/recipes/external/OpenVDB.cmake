@@ -39,34 +39,20 @@ option(NANOVDB_USE_ZLIB "" ON)
 include(CMakeDependentOption)
 cmake_dependent_option(OPENVDB_INSTALL_CMAKE_MODULES "" OFF "OPENVDB_BUILD_CORE" OFF)
 
-option(USE_BLOSC "" ON)
 option(USE_ZLIB "" ON)
-option(USE_LOG4CPLUS "" OFF) # maybe later
+option(USE_ZSTD "" ON)
 option(USE_EXR "" OFF)
 option(USE_CCACHE "" OFF)
 option(USE_STATIC_DEPENDENCIES "" OFF)
 option(DISABLE_CMAKE_SEARCH_PATHS "" ON)
 option(DISABLE_DEPENDENCY_VERSION_CHECKS "" ON)
 option(USE_PKGCONFIG "" OFF)
-option(OPENVDB_DISABLE_BOOST_IMPLICIT_LINKING "" OFF)
 option(OPENVDB_ENABLE_UNINSTALL "Adds a CMake uninstall target." OFF)
 option(OPENVDB_FUTURE_DEPRECATION "Generate messages for upcoming deprecation" OFF)
-
-set(OPENVDB_SIMD AVX CACHE STRING "")
-
-if(EMSCRIPTEN)
-    # Requires boost::interprocess, which uses SysV shared memory (not available on Emscripten).
-    # Might be possible to force Boost to use something else, but why bother?
-    option(OPENVDB_USE_DELAYED_LOADING "Build the core OpenVDB library with delayed-loading." OFF)
-endif()
 
 if(NOT CMAKE_MSVC_RUNTIME_LIBRARY)
     # Workaround https://github.com/AcademySoftwareFoundation/openvdb/issues/1131
     set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>DLL")
-endif()
-
-if(USE_BLOSC)
-    include(blosc)
 endif()
 
 # Note: OpenVDB will link against TBB::tbbmalloc or TBB::tbbmalloc_proxy if available.
@@ -122,17 +108,7 @@ function(openvdb_import_target)
 
     # Import our own targets
     lagrange_find_package(TBB CONFIG REQUIRED)
-    lagrange_find_package(Boost REQUIRED COMPONENTS
-        algorithm
-        any
-        interprocess
-        iostreams
-        numeric_conversion
-        uuid
-    )
-    include(ilmbase)
     ignore_package(TBB)
-    ignore_package(Boost)
 
     if(USE_ZLIB)
         ignore_package(ZLIB)
@@ -143,8 +119,13 @@ function(openvdb_import_target)
         endif()
     endif()
 
-    if(USE_BLOSC)
-        ignore_package(Blosc)
+    if(USE_ZSTD)
+        include(zstd)
+        ignore_package(Zstd)
+        if(NOT TARGET Zstd::zstd)
+            include(lagrange_alias_target)
+            lagrange_alias_target(Zstd::zstd zstd::libzstd)
+        endif()
     endif()
 
     if(CMAKE_CXX_COMPILER_ID MATCHES "(Clang|GNU)")
@@ -158,7 +139,7 @@ function(openvdb_import_target)
         endif()
     endif()
 
-    if(EMSCRIPTEN AND OPENVDB_SIMD)
+    if(EMSCRIPTEN)
         add_compile_options(-msimd128)
     endif()
 
@@ -167,13 +148,18 @@ function(openvdb_import_target)
     CPMAddPackage(
         NAME openvdb
         GITHUB_REPOSITORY AcademySoftwareFoundation/openvdb
-        GIT_TAG v13.0.0
+        GIT_TAG f28614d90ce02736865e5db1da10b931f78e67a3 # master after v14.0.0, with PR #2416
+        # https://github.com/AcademySoftwareFoundation/openvdb/pull/2439
+        # https://github.com/AcademySoftwareFoundation/openvdb/pull/2440
+        PATCHES OpenVDB.patch
     )
 
     unignore_package(TBB)
-    unignore_package(Boost)
+    if(USE_ZSTD)
+        unignore_package(Zstd)
+    endif()
 
-    # Inject real Boost dependencies instead of dummy Boost:headers one
+    # Limit memory-intensive compilation on constrained CI workers.
     foreach(name IN ITEMS openvdb_static openvdb_shared)
         if(TARGET ${name})
             if(LAGRANGE_LIMIT_GITHUB_ACTIONS_PARALLELISM
@@ -181,16 +167,6 @@ function(openvdb_import_target)
                 AND CMAKE_GENERATOR MATCHES "^Ninja")
                 set_property(TARGET ${name} PROPERTY JOB_POOL_COMPILE pool-heavy-compile)
             endif()
-            target_link_libraries(${name}
-                PUBLIC
-                    Boost::algorithm
-                    Boost::any
-                    Boost::numeric_conversion
-                    Boost::uuid
-                PRIVATE
-                    Boost::interprocess
-            )
-            target_compile_definitions(${name} PRIVATE BOOST_ALL_NO_LIB)
         endif()
     endforeach()
 
@@ -206,19 +182,25 @@ function(openvdb_import_target)
         add_library(OpenVDB::nanovdb ALIAS nanovdb)
     endif()
 
-    # Copy miniz.h as zlib.h to have blosc use miniz symbols (which are aliased through #define in miniz.h)
+    # Map OpenVDB's zlib calls to the miniz symbols used by Lagrange.
     if(USE_ZLIB AND TARGET miniz::miniz)
-        FetchContent_GetProperties(miniz)
-        file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/include")
-        configure_file(${miniz_SOURCE_DIR}/miniz.h ${CMAKE_CURRENT_BINARY_DIR}/include/zlib.h COPYONLY)
+        get_target_property(zlib_aliased ZLIB::ZLIB ALIASED_TARGET)
+        if(NOT zlib_aliased STREQUAL "miniz::miniz")
+            message(WARNING "ZLIB::ZLIB did not get aliased to miniz::miniz. OpenVDB may be using your system ZLIB.")
+        else()
+            FetchContent_GetProperties(miniz)
+            file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/include")
+            configure_file(${miniz_SOURCE_DIR}/miniz.h ${CMAKE_CURRENT_BINARY_DIR}/include/zlib.h COPYONLY)
 
-        get_target_property(_aliased OpenVDB::openvdb ALIASED_TARGET)
-        include(GNUInstallDirs)
-        target_include_directories(${_aliased} SYSTEM BEFORE PRIVATE
-            $<BUILD_INTERFACE:${CMAKE_CURRENT_BINARY_DIR}/include>)
-        if(TARGET nanovdb)
-            target_include_directories(nanovdb SYSTEM BEFORE INTERFACE
+            get_target_property(_aliased OpenVDB::openvdb ALIASED_TARGET)
+            include(GNUInstallDirs)
+            target_include_directories(${_aliased} SYSTEM BEFORE PRIVATE
                 $<BUILD_INTERFACE:${CMAKE_CURRENT_BINARY_DIR}/include>)
+            if(TARGET nanovdb)
+                target_include_directories(nanovdb SYSTEM BEFORE INTERFACE
+                    $<BUILD_INTERFACE:${CMAKE_CURRENT_BINARY_DIR}/include>)
+                target_link_libraries(nanovdb INTERFACE miniz::miniz)
+            endif()
         endif()
     endif()
 endfunction()

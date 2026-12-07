@@ -12,6 +12,7 @@
 import lagrange
 
 import numpy as np
+import pytest
 
 
 class TestDGPCEngine:
@@ -40,6 +41,74 @@ class TestDGPCEngine:
         )
         assert single_triangle.has_attribute("@geodesic_distance")
         assert distance >= 0.0
+
+    @pytest.mark.parametrize(
+        "mollification,relative,epsilon",
+        [(1e-6, True, 0), (None, True, 0), (3, False, 1), (3, True, 10)],
+    )
+    def test_mollification_options(self, mollification, relative, epsilon):
+        mesh = lagrange.SurfaceMesh()
+        mesh.add_vertices(np.array([[0, 0, 0], [4, 0, 0], [0, 3, 0]], dtype=float))
+        mesh.add_triangle(0, 1, 2)
+        engine = lagrange.geodesic.GeodesicEngineDGPC(
+            mesh, mollification=mollification, relative=relative
+        )
+        dist_id, _ = engine.single_source_geodesic(source_facet_id=0, source_facet_bc=[0, 0])
+        np.testing.assert_allclose(
+            mesh.attribute(dist_id).data.ravel(), [0, 4 + epsilon, 3 + epsilon]
+        )
+
+    @pytest.mark.parametrize("margin", [-1, np.inf, np.nan])
+    def test_invalid_mollification(self, single_triangle, margin):
+        with pytest.raises(RuntimeError, match="margin"):
+            lagrange.geodesic.GeodesicEngineDGPC(single_triangle, mollification=margin)
+
+    @pytest.mark.parametrize("point", [[0, 1, 0], [0.5, 0.5, 0], [0.5, 0.5, 1e-14]])
+    @pytest.mark.parametrize("source_facet", [0, 1])
+    @pytest.mark.parametrize("bc", [[0.3, 0.3], [0, 0], [0.5, 0.5]])
+    def test_degenerate_triangles(self, point, source_facet, bc):
+        mesh = lagrange.SurfaceMesh()
+        positions = np.array([[0, 0, 0], [1, 0, 0], [0, 1, 0], point], dtype=float)
+        mesh.add_vertices(positions)
+        mesh.add_triangle(0, 1, 2)
+        mesh.add_triangle(1, 3, 2)
+        engine = lagrange.geodesic.GeodesicEngineDGPC(mesh)
+        dist_id, angle_id = engine.single_source_geodesic(
+            source_facet_id=source_facet, source_facet_bc=bc
+        )
+        distances = mesh.attribute(dist_id).data
+        assert np.all(np.isfinite(distances))
+        assert np.all(distances >= 0)
+        assert np.all(np.isfinite(mesh.attribute(angle_id).data))
+        np.testing.assert_array_equal(mesh.vertices, positions)
+
+    @pytest.mark.parametrize("mollification,relative", [(None, True), (3, False), (3, True)])
+    @pytest.mark.parametrize("seed", [0, 1, 2])
+    @pytest.mark.parametrize("reference", [[0, 1, 0], [0, 0, 1]])
+    def test_vertex_source_angle_continuity(self, mollification, relative, seed, reference):
+        mesh = lagrange.SurfaceMesh()
+        mesh.add_vertices(np.array([[0, 0, 0], [4, 0, 0], [0, 3, 0]], dtype=float))
+        mesh.add_triangle(0, 1, 2)
+        engine = lagrange.geodesic.GeodesicEngineDGPC(
+            mesh, mollification=mollification, relative=relative
+        )
+        bc = [0.0] * 3
+        bc[seed] = 1.0
+        dist_id, angle_id = engine.single_source_geodesic(
+            source_facet_id=0, source_facet_bc=bc[1:], ref_dir=reference
+        )
+        vertex_angles = mesh.attribute(angle_id).data.ravel().copy()
+        vertex_distances = mesh.attribute(dist_id).data.ravel().copy()
+        bc = [1e-8] * 3
+        bc[seed] = 1 - 2e-8
+        engine.single_source_geodesic(source_facet_id=0, source_facet_bc=bc[1:], ref_dir=reference)
+        mask = np.arange(3) != seed
+        differences = mesh.attribute(angle_id).data.ravel() - vertex_angles
+        wrapped = np.arctan2(np.sin(differences), np.cos(differences))
+        np.testing.assert_allclose(wrapped[mask], 0, atol=1e-6)
+        np.testing.assert_allclose(
+            mesh.attribute(dist_id).data.ravel()[mask], vertex_distances[mask], atol=2e-6
+        )
 
 
 class TestHeatEngine:
@@ -94,6 +163,14 @@ class TestMMPEngine:
         )
         assert single_triangle.has_attribute("@geodesic_distance")
         assert distance >= 0.0
+
+    def test_multi_source(self, single_triangle):
+        engine = lagrange.geodesic.GeodesicEngineMMP(single_triangle)
+        dist_id = engine.multi_source_geodesic(source_vertices=[0, 1])
+        dist = single_triangle.attribute(dist_id).data
+        assert dist[0] == 0.0
+        assert dist[1] == 0.0
+        assert dist[2] > 0.0
 
     def test_point_to_point_path(self, single_triangle):
         engine = lagrange.geodesic.GeodesicEngineMMP(single_triangle)

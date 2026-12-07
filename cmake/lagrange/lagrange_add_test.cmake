@@ -87,8 +87,19 @@ function(lagrange_add_test)
         endif()
     endif()
 
+    set(_thread_args)
+    set(_thread_properties)
+    if(LAGRANGE_TEST_NUM_THREADS GREATER 0)
+        list(APPEND _thread_properties PROCESSORS ${LAGRANGE_TEST_NUM_THREADS})
+        if(NOT OPTIONS_CUSTOM_MAIN)
+            list(APPEND _thread_args --num-threads=${LAGRANGE_TEST_NUM_THREADS})
+        endif()
+    endif()
+
     if(LAGRANGE_TOPLEVEL_PROJECT)
         catch_discover_tests(${test_target}
+            EXTRA_ARGS ${_thread_args}
+            PROPERTIES ${_thread_properties}
             REPORTER junit
             OUTPUT_DIR "${CMAKE_BINARY_DIR}/reports"
             OUTPUT_SUFFIX ".xml"
@@ -97,6 +108,8 @@ function(lagrange_add_test)
         )
     else()
         catch_discover_tests(${test_target}
+            EXTRA_ARGS ${_thread_args}
+            PROPERTIES ${_thread_properties}
             DISCOVERY_MODE ${_discovery_mode}
             TEST_LIST ${test_target}_TESTS
         )

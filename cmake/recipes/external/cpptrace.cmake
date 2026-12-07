@@ -19,6 +19,9 @@ message(STATUS "Third-party (external): creating target 'cpptrace::cpptrace'")
 lagrange_find_package(zstd CONFIG REQUIRED GLOBAL)
 include(miniz)
 
+# We use cpptrace's headers, not its optional C++20 named module.
+option(CPPTRACE_DISABLE_CXX_20_MODULES "Disable cpptrace's unused C++20 module" ON)
+
 include(CPM)
 CPMAddPackage(
     NAME cpptrace

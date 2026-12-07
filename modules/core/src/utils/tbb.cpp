@@ -13,14 +13,15 @@
 
 // clang-format off
 #include <lagrange/utils/warnoff.h>
+#include <tbb/version.h>
 #include <tbb/task.h>
 #include <tbb/task_group.h>
 #include <tbb/blocked_range.h>
 #include <lagrange/utils/warnon.h>
 // clang-format on
 
-#ifndef TBB_INTERFACE_VERSION_MAJOR
-    #error "TBB_INTERFACE_VERSION_MAJOR macro is not defined"
+#if !defined(TBB_INTERFACE_VERSION) || TBB_INTERFACE_VERSION < 12000
+    #error "Lagrange requires oneTBB (2021 or newer)"
 #endif
 
 namespace lagrange {
@@ -29,20 +30,12 @@ namespace tbb_utils {
 
 bool cancel_group_execution()
 {
-#if TBB_INTERFACE_VERSION_MAJOR >= 12
     return tbb::task::current_context()->cancel_group_execution();
-#else
-    return tbb::task::self().cancel_group_execution();
-#endif
 }
 
 bool is_cancelled()
 {
-#if TBB_INTERFACE_VERSION_MAJOR >= 12
     return tbb::task::current_context()->is_group_execution_cancelled();
-#else
-    return tbb::task::self().is_cancelled();
-#endif
 }
 
 } // namespace tbb_utils

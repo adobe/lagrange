@@ -12,7 +12,6 @@
 
 # 1. define module
 lagrange_add_module()
-target_compile_features(lagrange_image PUBLIC cxx_std_17)
 
 # 2. dependencies
 include(mdspan)
@@ -31,6 +30,6 @@ if(LAGRANGE_EXAMPLES)
     add_subdirectory(examples)
 endif()
 
-if(LAGRANGE_MODULE_PYTHON)
+if(LAGRANGE_BINDINGS_PYTHON)
     add_subdirectory(python)
 endif()

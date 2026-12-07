@@ -14,7 +14,7 @@
 file(GLOB module_paths "./*")
 unset(module_names)
 foreach(path IN ITEMS ${module_paths})
-    if(IS_DIRECTORY "${path}")
+    if(EXISTS "${path}/CMakeLists.txt")
         get_filename_component(name ${path} NAME)
         if(NOT (${name} STREQUAL "core" OR ${name} STREQUAL "ui"))
             list(APPEND module_names ${name})

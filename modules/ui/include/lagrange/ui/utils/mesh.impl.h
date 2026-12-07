@@ -727,9 +727,9 @@ void propagate_facet_selection(MeshBase* mesh_base, const std::string& attrib_na
 
 
 /// @brief Sets corner value to 1.0 only if vertex AND corner values are not zero
-/// @tparam MeshType
-/// @param mesh
-/// @param attrib_name
+/// @tparam MeshType Concrete mesh type.
+/// @param[in,out] mesh_base Mesh whose corner selection is updated.
+/// @param[in] attrib_name Name of the vertex and corner selection attribute.
 template <typename MeshType>
 void combine_vertex_and_corner_selection(MeshBase* mesh_base, const std::string& attrib_name)
 {

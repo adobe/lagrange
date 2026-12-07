@@ -130,6 +130,7 @@ LA_TESTING_API fs::path get_data_folder(const fs::path& relative_path);
 ///
 LA_TESTING_API fs::path get_test_output_path(const fs::path& relative_path);
 
+#ifdef LAGRANGE_ENABLE_LEGACY_FUNCTIONS
 ///
 /// Loads a mesh from the test data directory.
 ///
@@ -139,7 +140,6 @@ LA_TESTING_API fs::path get_test_output_path(const fs::path& relative_path);
 ///
 /// @return     A unique_ptr to the newly allocated mesh.
 ///
-#ifdef LAGRANGE_ENABLE_LEGACY_FUNCTIONS
 template <typename MeshType>
 std::unique_ptr<MeshType> load_mesh(const fs::path& relative_path)
 {

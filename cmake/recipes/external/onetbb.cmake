@@ -26,6 +26,7 @@ if(EMSCRIPTEN)
     option(TBBMALLOC_BUILD "Enable tbbmalloc build" OFF)
 endif()
 
+option(TCM_BUILD "Build the optional Thread Composability Manager" OFF)
 option(TBB_TEST "Enable testing" OFF)
 option(TBB_EXAMPLES "Enable examples" OFF)
 option(TBB_STRICT "Treat compiler warnings as errors" OFF)
@@ -35,7 +36,7 @@ unset(TBB_DIR CACHE)
 
 # Make OneTBB version configurable for now to facilitate testing with -fno-rtti:
 # https://github.com/uxlfoundation/oneTBB/issues/1912
-set(TBB_VERSION_TAG "v2022.3.0" CACHE STRING "Hash or version tag for OneTBB")
+set(TBB_VERSION_TAG "9ddeb41e83599ea6268c35262f88006264921b73" CACHE STRING "Hash or version tag for OneTBB")
 
 function(onetbb_import_target)
     macro(push_variable var value)
@@ -75,7 +76,7 @@ function(onetbb_import_target)
 
     CPMAddPackage(
         NAME tbb
-        GITHUB_REPOSITORY oneapi-src/oneTBB
+        GITHUB_REPOSITORY uxlfoundation/oneTBB
         GIT_TAG ${TBB_VERSION_TAG}
     )
 

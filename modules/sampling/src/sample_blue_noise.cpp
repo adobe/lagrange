@@ -240,7 +240,7 @@ void compute_weights(
             const auto ist_kk = inv_sqrt_targets(kk);
             Scalar weight_accum = 0;
 
-            tree->index_
+            (void)tree->index_
                 ->radiusSearch(current.data(), search_radius_squared, neighbors, search_params);
 
             for (const auto& neighbor : neighbors) {

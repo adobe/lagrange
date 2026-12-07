@@ -14,11 +14,7 @@
 #include <lagrange/legacy/inline.h>
 #include <lagrange/raycasting/api.h>
 
-#ifdef LAGRANGE_WITH_EMBREE_3
-    #include <embree3/rtcore.h>
-#else
-    #include <embree4/rtcore.h>
-#endif
+#include <embree4/rtcore.h>
 
 RTC_NAMESPACE_USE
 

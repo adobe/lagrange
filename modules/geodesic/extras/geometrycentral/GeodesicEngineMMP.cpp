@@ -15,6 +15,7 @@
 #include <lagrange/geodesic/api.h>
 #include <lagrange/internal/find_attribute_utils.h>
 #include <lagrange/utils/assert.h>
+#include <lagrange/utils/invalid.h>
 #include <lagrange/views.h>
 
 #include "geometry_central_utils.h"
@@ -154,6 +155,44 @@ GeodesicPathResult<Scalar, Index> GeodesicEngineMMP<Scalar, Index>::point_to_poi
     }
 
     return result;
+}
+
+template <typename Scalar, typename Index>
+MultiSourceGeodesicResult GeodesicEngineMMP<Scalar, Index>::multi_source_geodesic(
+    span<const Index> source_vertices,
+    const MultiSourceGeodesicOptions& options)
+{
+    const Index num_vertices = this->mesh().get_num_vertices();
+    std::vector<geometrycentral::surface::Vertex> sources;
+    sources.reserve(source_vertices.size());
+    for (Index v : source_vertices) {
+        la_runtime_assert(v < num_vertices, "Source vertex index out of range");
+        sources.push_back(m_impl->m_gc_mesh->vertex(v));
+    }
+
+    const double max_distance =
+        options.radius < 0 ? geometrycentral::surface::GEODESIC_INF : options.radius;
+    m_impl->m_solver->propagate(sources, max_distance);
+    auto gc_distances = m_impl->m_solver->getDistanceFunction();
+
+    auto geodesic_distance_id = internal::find_or_create_attribute<Scalar>(
+        this->mesh(),
+        options.output_geodesic_attribute_name,
+        AttributeElement::Vertex,
+        AttributeUsage::Scalar,
+        1,
+        internal::ResetToDefault::No);
+
+    auto la_distance = attribute_vector_ref<Scalar>(this->mesh(), geodesic_distance_id);
+    for (auto v : m_impl->m_gc_mesh->vertices()) {
+        const double d = gc_distances[v];
+        la_distance[v.getIndex()] =
+            (d >= geometrycentral::surface::GEODESIC_INF || d > max_distance)
+                ? invalid<Scalar>()
+                : static_cast<Scalar>(d);
+    }
+
+    return {geodesic_distance_id};
 }
 
 #define LA_X_GeodesicEngineMMP(_, Scalar, Index) \

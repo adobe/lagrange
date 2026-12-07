@@ -82,6 +82,18 @@ public:
     GeodesicPathResult<Scalar, Index> point_to_point_geodesic_path(
         const PointToPointGeodesicPathOptions& options) override;
 
+    ///
+    /// Compute exact geodesic distances from a set of source vertices using the MMP algorithm.
+    ///
+    /// @param      source_vertices  Indices of the source vertices.
+    /// @param      options          The options for the computation.
+    ///
+    /// @return     The attribute id of the geodesic distance.
+    ///
+    MultiSourceGeodesicResult multi_source_geodesic(
+        span<const Index> source_vertices,
+        const MultiSourceGeodesicOptions& options = {}) override;
+
 protected:
     struct Impl;
     lagrange::value_ptr<Impl> m_impl;

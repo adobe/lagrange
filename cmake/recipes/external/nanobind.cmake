@@ -19,7 +19,7 @@ include(CPM)
 CPMAddPackage(
     NAME nanobind
     GITHUB_REPOSITORY wjakob/nanobind
-    GIT_TAG v3.0.0
+    GIT_TAG 68480a9e6883bb1bf65e1925423321e2a89d07f9 # v3.1.0
     DOWNLOAD_ONLY ON
 )
 

@@ -21,8 +21,6 @@ if(WIN32)
     target_compile_definitions(lagrange_ui PUBLIC -DNOMINMAX -D_SILENCE_CXX17_ADAPTOR_TYPEDEFS_DEPRECATION_WARNING)
 endif()
 
-target_compile_features(lagrange_ui PUBLIC cxx_std_17)
-
 # 2. dependencies
 lagrange_include_modules(io)
 lagrange_find_package(nanoflann REQUIRED)
@@ -116,7 +114,6 @@ if(LAGRANGE_USE_PCH)
         <nlohmann/json.hpp>
         <lagrange/ui/UI.h>
     )
-    target_compile_features(lagrange_ui_pch INTERFACE cxx_std_17)
     target_link_libraries(lagrange_ui PRIVATE lagrange_ui_pch)
 endif()
 

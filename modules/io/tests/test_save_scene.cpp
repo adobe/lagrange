@@ -12,9 +12,17 @@
 #include <lagrange/AttributeValueType.h>
 #include <lagrange/io/load_scene.h>
 #include <lagrange/io/save_scene.h>
+#include <lagrange/io/save_scene_gltf.h>
 #include <lagrange/io/save_scene_obj.h>
 #include <lagrange/testing/common.h>
+#include <lagrange/testing/create_test_mesh.h>
+#include <lagrange/utils/build.h>
 
+#include <catch2/generators/catch_generators.hpp>
+#include <catch2/matchers/catch_matchers.hpp>
+
+#include <cstring>
+#include <fstream>
 #include <sstream>
 
 using namespace lagrange;
@@ -345,4 +353,206 @@ TEST_CASE("save_scene with new root node", "[io]")
     REQUIRE(re_scene.root_nodes.size() == 1);
     REQUIRE(re_scene.nodes[re_scene.root_nodes[0]].name == "NewRoot");
     REQUIRE(re_scene.nodes[re_scene.root_nodes[0]].children.size() == old_num_root_nodes);
+}
+
+TEST_CASE("glTF image pixels survive embedded stream roundtrips", "[io][gltf]")
+{
+    const auto encoding = GENERATE(io::FileEncoding::Ascii, io::FileEncoding::Binary);
+    const std::vector<unsigned char> pixels{17, 35, 63, 255};
+    scene::Scene32f input;
+    scene::ImageExperimental image;
+    image.name = "pixel";
+    image.uri = "not-on-disk.png";
+    image.image.width = image.image.height = 1;
+    image.image.num_channels = 4;
+    image.image.element_type = make_attribute_value_type<uint8_t>();
+    image.image.data = pixels;
+    input.add(image);
+
+    io::SaveOptions options;
+    options.encoding = encoding;
+    options.export_materials = true;
+    std::stringstream stream;
+    io::save_scene(stream, input, io::FileFormat::Gltf, options);
+    const auto output = io::load_scene<scene::Scene32f>(stream);
+    REQUIRE(output.images.size() == 1);
+    REQUIRE(output.images[0].name == "pixel");
+    REQUIRE(output.images[0].uri.empty());
+    REQUIRE(output.images[0].image.width == 1);
+    REQUIRE(output.images[0].image.height == 1);
+    REQUIRE(output.images[0].image.num_channels == 4);
+    REQUIRE(output.images[0].image.data == pixels);
+}
+
+TEST_CASE("glTF data URI image decoding", "[io][gltf]")
+{
+    std::stringstream stream(R"({"asset":{"version":"2.0"},"images":[{"uri":
+        "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGMQVLb/DwACLwFzMAWwcQAAAABJRU5ErkJggg=="}]})");
+    const auto output = io::load_scene<scene::Scene32f>(stream);
+    const std::vector<unsigned char> pixels{17, 35, 63, 255};
+    REQUIRE(output.images.size() == 1);
+    REQUIRE(output.images[0].uri.empty());
+    REQUIRE(output.images[0].image.data == pixels);
+}
+
+TEST_CASE("save_scene glb stores buffer data in its binary chunk", "[io][gltf]")
+{
+    const bool empty = GENERATE(false, true);
+    scene::Scene32f input;
+    scene::Node node;
+    node.meshes.push_back(
+        {input.add(empty ? SurfaceMesh32f() : testing::create_test_cube<float, uint32_t>()), {}});
+    input.add(node);
+
+    io::SaveOptions options;
+    options.encoding = io::FileEncoding::Binary;
+    std::stringstream stream;
+    io::save_scene(stream, input, io::FileFormat::Gltf, options);
+
+    const std::string glb = stream.str();
+    auto read_u32 = [&](size_t offset) {
+        uint32_t value = 0;
+        std::memcpy(&value, glb.data() + offset, sizeof(value));
+        return value;
+    };
+    REQUIRE(glb.compare(0, 4, "glTF") == 0);
+    REQUIRE(read_u32(8) == glb.size());
+    const size_t json_length = read_u32(12);
+    REQUIRE(read_u32(16) == 0x4E4F534A);
+    REQUIRE(glb.substr(20, json_length).find("data:") == std::string::npos);
+    const size_t bin_offset = 20 + json_length;
+    REQUIRE(read_u32(bin_offset + 4) == 0x004E4942);
+    REQUIRE(bin_offset + 8 + read_u32(bin_offset) == glb.size());
+
+    std::stringstream reload(glb);
+    const auto output = io::load_scene<scene::Scene32f>(reload);
+    REQUIRE(output.meshes.size() == 1);
+    REQUIRE(output.meshes[0].get_num_vertices() == input.meshes[0].get_num_vertices());
+    REQUIRE(output.meshes[0].get_num_facets() == input.meshes[0].get_num_facets());
+}
+
+TEST_CASE("save_scene writes external images next to the glTF file", "[io][gltf]")
+{
+#if LAGRANGE_TARGET_OS(WASM)
+    SKIP("Images are always embedded on WebAssembly.");
+#endif
+    const auto path = testing::get_test_output_path("test_save_scene/external_images/out/a.gltf");
+    fs::remove_all(path.parent_path());
+    fs::create_directories(path.parent_path());
+    auto read = [](const fs::path& file) {
+        std::ifstream stream(file, std::ios::binary);
+        return std::string(std::istreambuf_iterator<char>(stream), {});
+    };
+    auto add_image = [](scene::Scene32f& scene, const std::string& uri, bool has_pixels = true) {
+        scene::ImageExperimental image;
+        image.uri = uri;
+        image.image.element_type = make_attribute_value_type<uint8_t>();
+        if (has_pixels) {
+            image.image.width = image.image.height = 1;
+            image.image.num_channels = 4;
+            image.image.data = {uint8_t(scene.images.size()), 35, 63, 255};
+        }
+        scene.add(image);
+    };
+    io::SaveOptions options;
+    options.export_materials = true;
+    options.quiet = true;
+
+    SECTION("unique file names")
+    {
+        const auto source = path.parent_path().parent_path() / "source.tga";
+        std::ofstream(source, std::ios::binary) << "original";
+        scene::Scene32f input;
+        std::vector<std::string> uris = {
+            "../source.tga",
+            "my texture.png",
+            "x/my texture.png",
+            "my texture_1.png"};
+        std::vector<std::string> expected = {
+            "source.png",
+            "my%20texture.png",
+            "my%20texture_1.png",
+            "my%20texture_1_1.png"};
+#if LAGRANGE_TARGET_OS(WINDOWS)
+        uris.push_back("C:drive.png");
+        expected.push_back("drive.png");
+#else
+        uris.push_back("data:colon.png");
+        expected.push_back("data%3Acolon.png");
+#endif
+        for (const auto& uri : uris) add_image(input, uri);
+        io::save_scene(path, input, options);
+
+        REQUIRE(read(source) == "original");
+        const auto json = read(path);
+        for (const auto& uri : expected) {
+            REQUIRE(json.find('"' + uri + '"') != std::string::npos);
+        }
+        const auto output = io::load_scene<scene::Scene32f>(path);
+        REQUIRE(output.images.size() == input.images.size());
+        REQUIRE(output.images[3].uri == "my texture_1_1.png");
+        for (size_t i = 0; i < input.images.size(); ++i) {
+            REQUIRE(output.images[i].image.data == input.images[i].image.data);
+        }
+    }
+
+    SECTION("references without pixels are preserved")
+    {
+        scene::Scene32f input;
+        add_image(input, "./b.png", false);
+        add_image(input, "y\\b.png");
+        io::save_scene(path, input, options);
+
+        const auto json = read(path);
+        REQUIRE(json.find(R"("./b.png")") != std::string::npos);
+        REQUIRE(json.find(R"("b_1.png")") != std::string::npos);
+        REQUIRE_FALSE(fs::exists(path.parent_path() / "b.png"));
+        REQUIRE(fs::exists(path.parent_path() / "b_1.png"));
+    }
+
+    SECTION("absolute references are not overwritten")
+    {
+        const auto referenced = path.parent_path() / "c.png";
+        std::ofstream(referenced, std::ios::binary) << "original";
+        scene::Scene32f input;
+        add_image(input, referenced.string(), false);
+        add_image(input, "z/c.png");
+        io::save_scene(path, input, options);
+
+        REQUIRE(read(referenced) == "original");
+        REQUIRE(read(path).find(R"("c_1.png")") != std::string::npos);
+        REQUIRE(fs::exists(path.parent_path() / "c_1.png"));
+    }
+}
+
+TEST_CASE("save_scene reports glTF write failures", "[io][gltf]")
+{
+#if LAGRANGE_TARGET_OS(LINUX)
+    io::SaveOptions options;
+    options.quiet = true;
+    LA_REQUIRE_THROWS_WITH(
+        io::save_scene_gltf("/dev/full", scene::Scene32f(), options),
+        "Unable to write /dev/full");
+#else
+    SKIP("Requires Linux's /dev/full.");
+#endif
+}
+
+TEST_CASE("save_scene declares the lights extension", "[io][gltf]")
+{
+    scene::Scene32f input;
+    scene::Light light;
+    light.type = scene::Light::Type::Point;
+    input.add(light);
+
+    io::SaveOptions options;
+    options.encoding = io::FileEncoding::Ascii;
+    options.quiet = true;
+    std::stringstream stream;
+    io::save_scene(stream, input, io::FileFormat::Gltf, options);
+
+    const auto json = stream.str();
+    const auto used = json.find(R"("extensionsUsed")");
+    REQUIRE(used != std::string::npos);
+    REQUIRE(json.find("KHR_lights_punctual", used) < json.find(']', used));
 }

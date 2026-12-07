@@ -16,7 +16,7 @@
 
 // clang-format off
 #include <lagrange/utils/warnoff.h>
-// #include <igl/embree/EmbreeIntersector.h>
+#include <igl/embree/EmbreeIntersector.h>
 #include <igl/random_dir.h>
 #include <lagrange/utils/warnon.h>
 // clang-format on
@@ -68,8 +68,10 @@ size_t raycast_ambient_occlusion(RayCasterPtr& caster, Mesh& mesh, Eigen::Matrix
 
 
 template <typename RayCasterPtr, typename Mesh>
-size_t
-raycast_ambient_occlusion_pack4(RayCasterPtr& caster, Mesh& mesh, Eigen::MatrixXd& directions_)
+size_t raycast_ambient_occlusion_pack4(
+    RayCasterPtr& caster,
+    Mesh& mesh,
+    const Eigen::MatrixXd& sample_directions)
 {
     using RayCaster = typename RayCasterPtr::element_type;
     using Scalar = typename RayCaster::Scalar;
@@ -80,7 +82,7 @@ raycast_ambient_occlusion_pack4(RayCasterPtr& caster, Mesh& mesh, Eigen::MatrixX
     using Mask4 = typename RayCaster::Mask4;
     std::atomic_size_t hit_counter(0);
     int num_vertices = mesh.get_num_vertices();
-    int num_directions = static_cast<int>(directions_.rows());
+    int num_directions = static_cast<int>(sample_directions.rows());
 
     auto bitcount4 = [](uint8_t i) {
         i = i - ((i >> 1) & '\5');
@@ -104,7 +106,7 @@ raycast_ambient_occlusion_pack4(RayCasterPtr& caster, Mesh& mesh, Eigen::MatrixX
             Point4 normal;
 
             for (int i = 0; i < batchsize; ++i) {
-                directions.row(i) = directions.row(d + i).template cast<Scalar>();
+                directions.row(i) = sample_directions.row(d + i).template cast<Scalar>();
             }
 
             for (int i = batchsize; i < 4; ++i) {
@@ -131,22 +133,19 @@ raycast_ambient_occlusion_pack4(RayCasterPtr& caster, Mesh& mesh, Eigen::MatrixX
     return hit_counter;
 }
 
-// TODO: Re-enable after moving to Embree 4
-#if 0
 template <typename Mesh>
 size_t igl_ambient_occlusion(
     const igl::embree::EmbreeIntersector& engine,
-    Mesh& mesh,
-    Eigen::MatrixXd& directions)
+    const Mesh& mesh,
+    const Eigen::MatrixXd& directions)
 {
-    using Scalar = float;
     std::atomic_size_t hit_counter(0);
     int num_vertices = mesh.get_num_vertices();
     tbb::parallel_for(0, num_vertices, [&](int v) {
-        Eigen::Vector3f origin = mesh.get_vertices().row(v).transpose().template cast<Scalar>();
+        Eigen::RowVector3f origin = mesh.get_vertices().row(v).template cast<float>();
         for (int d = 0; d < directions.rows(); ++d) {
-            Eigen::Vector3f direction = directions.row(d).transpose().template cast<Scalar>();
-            igl::Hit hit;
+            Eigen::RowVector3f direction = directions.row(d).cast<float>();
+            igl::Hit<float> hit;
             bool ret = engine.intersectRay(origin, direction, hit);
             if (ret) {
                 ++hit_counter;
@@ -155,7 +154,6 @@ size_t igl_ambient_occlusion(
     });
     return hit_counter;
 }
-#endif
 
 } // namespace
 
@@ -185,14 +183,15 @@ TEST_CASE("Raycasting Speed", "[raycasting][!benchmark]")
         {"high", BUILD_QUALITY_HIGH},
     };
 
-// Libigl raycaster
-#if 0
+    // Libigl raycaster
     {
         igl::embree::EmbreeIntersector engine;
         engine.init(mesh->get_vertices().cast<float>(), mesh->get_facets().cast<int>());
-        BENCHMARK("libigl") { return igl_ambient_occlusion(engine, *mesh, directions); };
+        BENCHMARK("libigl (Embree 4)")
+        {
+            return igl_ambient_occlusion(engine, *mesh, directions);
+        };
     }
-#endif
 
     // Lagrange 4-packed raycaster
     for (auto type : all_types) {

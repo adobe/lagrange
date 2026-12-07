@@ -19,7 +19,7 @@ include(CPM)
 CPMAddPackage(
     NAME span-lite
     GITHUB_REPOSITORY martinmoene/span-lite
-    GIT_TAG bc08bf87258d881aaa83b50c54dea67ea33d0e8e
+    GIT_TAG 50f55c59d1b66910837313c40d11328d03447a41 # v0.11.0
 )
 
 set_target_properties(span-lite PROPERTIES FOLDER third_party)

@@ -34,8 +34,8 @@ set_property(CACHE MKL_LINKING PROPERTY STRINGS ${MKL_LINKINK_CHOICES})
 message(STATUS "MKL linking strategy: ${MKL_LINKING}")
 
 # MKL version
-set(MKL_VERSION "2025.3.0" CACHE STRING "MKL version to use (2025.3.0)")
-set(MKL_VERSION_CHOICES 2025.3.0)
+set(MKL_VERSION "2026.2.0" CACHE STRING "MKL version to use (2026.2.0)")
+set(MKL_VERSION_CHOICES 2025.3.0 2026.2.0)
 set_property(CACHE MKL_VERSION PROPERTY STRINGS ${MKL_VERSION_CHOICES})
 message(STATUS "MKL version: ${MKL_VERSION}")
 
@@ -86,7 +86,7 @@ endif()
 #
 # for name in mkl mkl-devel mkl-include mkl-static; do curl -s https://pypi.org/pypi/${name}/2025.3.0/json; done | jq -s 'reduce (.[] | {urls}.[].[] | {(.filename): {md5: .digests.md5, blake: .digests.blake2b_256}}) as $item ({}; . + $item)' > MKL.json
 #
-if(MKL_VERSION VERSION_EQUAL 2025.3.0)
+if(MKL_VERSION IN_LIST MKL_VERSION_CHOICES)
     file(READ ${CMAKE_CURRENT_LIST_DIR}/MKL.json MKL_HASHES_JSON)
 else()
     message(FATAL_ERROR "MKL version not supported")
@@ -158,7 +158,9 @@ else()
     if(WIN32)
         set(MKL_LIB_SUFFIX "_dll")
     endif()
-    if(MKL_VERSION STREQUAL 2025.3.0)
+    if(MKL_VERSION VERSION_GREATER_EQUAL 2026.0.0)
+        set(MKL_DLL_SUFFIX ".3")
+    elseif(MKL_VERSION VERSION_GREATER_EQUAL 2025.3.0)
         set(MKL_DLL_SUFFIX ".2")
     endif()
     file(GLOB MKL_LIB_HINTS LIST_DIRECTORIES true "${mkl_SOURCE_DIR}/*.data" "${mkl-devel_SOURCE_DIR}/*.data")

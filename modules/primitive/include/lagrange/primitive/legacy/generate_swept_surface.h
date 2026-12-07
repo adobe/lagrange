@@ -134,9 +134,9 @@ std::vector<typename Derived::Scalar> compute_turning_angles(
  * Generate UV for swept surface using tensor product of arc lengths of
  * profile and sweep path.
  *
- * @param[in]  mesh       Mesh representing swept surface.
+ * @param[in,out] mesh    Mesh representing swept surface; receives the UV coordinates.
  * @param[in]  profile    Profile of the swept shape.
- * @param[in]  sweep_path Sweep path.
+ * @param[in]  transforms Transforms positioning the profile along the sweep path.
  * @param[in]  max_strip_len Max profile strip len.  See note below.
  * @param[in]  profile_turning_angles  The turning angles of the input profile curve.
  *

@@ -73,6 +73,7 @@
     #undef __DEPRECATED
 
     #pragma GCC diagnostic ignored "-Warray-bounds"
+    #pragma GCC diagnostic ignored "-Wattributes"
     #pragma GCC diagnostic ignored "-Wcast-function-type"
     #pragma GCC diagnostic ignored "-Wclass-memaccess"
     #pragma GCC diagnostic ignored "-Wcomment"

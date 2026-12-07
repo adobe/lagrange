@@ -19,7 +19,7 @@ include(CPM)
 CPMAddPackage(
     NAME nanoflann
     GITHUB_REPOSITORY jlblancoc/nanoflann
-    GIT_TAG v1.6.3
+    GIT_TAG 18f4edf753e813644a7a12711a86139777a8ef00 # 2.0.1
     DOWNLOAD_ONLY ON
 )
 

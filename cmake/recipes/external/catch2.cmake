@@ -23,7 +23,7 @@ include(CPM)
 CPMAddPackage(
     NAME catch2
     GITHUB_REPOSITORY catchorg/Catch2
-    GIT_TAG v3.10.0
+    GIT_TAG 08092139210881f01a34e60c5f2fd6afa0ea4024 # v3.16.1
 )
 
 target_compile_features(Catch2 PUBLIC cxx_std_17)

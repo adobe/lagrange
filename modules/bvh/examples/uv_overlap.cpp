@@ -15,7 +15,6 @@
 #include <lagrange/cast_attribute.h>
 #include <lagrange/compute_uv_charts.h>
 #include <lagrange/compute_uv_orientation.h>
-#include <lagrange/disconnect_uv_charts.h>
 #include <lagrange/find_matching_attributes.h>
 #include <lagrange/internal/compact_chart_ids.h>
 #include <lagrange/io/load_mesh.h>
@@ -31,6 +30,10 @@
 #include <lagrange/uv_mesh.h>
 #include <lagrange/views.h>
 
+#ifdef LAGRANGE_WITH_ANORIGAMI
+    #include <lagrange/anorigami/repack_mesh.h>
+#endif
+
 #include <CLI/CLI.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 
@@ -45,6 +48,7 @@
 #include <imgui_spectrum.h>
 
 #include <unordered_map>
+#include <utility>
 
 // ============================================================================
 // Mesh processing utilities
@@ -91,13 +95,32 @@ void prepare_mesh_for_display(SurfaceMesh& mesh)
 void repack_overlapping_charts(
     SurfaceMesh& mesh,
     lagrange::AttributeId overlap_coloring_id,
-    const std::string& uv_attribute_name)
+    const std::string& uv_attribute_name,
+    bool use_anorigami)
 {
     lagrange::logger().info("Repacking UV charts using overlap coloring...");
 
+    lagrange::UVMeshOptions uv_options;
+    uv_options.uv_attribute_name = uv_attribute_name;
+    uv_options.element_types = lagrange::UVMeshOptions::ElementTypes::All;
+    auto uv_id =
+        lagrange::uv_attribute_id<SurfaceMesh::Scalar, SurfaceMesh::Index>(mesh, uv_options);
+    if (!uv_id) {
+        uv_id = lagrange::uv_attribute_id<SurfaceMesh::Scalar, SurfaceMesh::Index, float>(
+            mesh,
+            uv_options);
+    }
+    if (!uv_id) {
+        throw std::runtime_error("Unable to find a UV attribute for repacking.");
+    }
+    const std::string resolved_uv_name(mesh.get_attribute_name(*uv_id));
+    if (!mesh.is_attribute_indexed(*uv_id)) {
+        lagrange::map_attribute_in_place(mesh, *uv_id, lagrange::AttributeElement::Indexed);
+    }
+
     // 1. Compute connectivity-based UV charts
     lagrange::UVChartOptions chart_options;
-    chart_options.uv_attribute_name = uv_attribute_name;
+    chart_options.uv_attribute_name = resolved_uv_name;
     chart_options.output_attribute_name = "@chart_id";
     lagrange::compute_uv_charts(mesh, chart_options);
 
@@ -125,14 +148,21 @@ void repack_overlapping_charts(
         1,
         compacted.first);
 
-    // 3. Split UV indices so that facets in different split charts don't share UV vertices
-    lagrange::DisconnectUVChartsOptions disconnect_options;
-    disconnect_options.uv_attribute_name = uv_attribute_name;
-    disconnect_options.chart_id_attribute_name = "@split_chart_id";
-    lagrange::disconnect_uv_charts(mesh, disconnect_options);
-
-    // 4. Repack using the split chart attribute
+    // 3. Repack using the split chart attribute
+#ifdef LAGRANGE_WITH_ANORIGAMI
+    if (use_anorigami) {
+        lagrange::anorigami::RepackOptions anorigami_options;
+        anorigami_options.input_attribute_name = resolved_uv_name;
+        anorigami_options.output_attribute_name = resolved_uv_name;
+        anorigami_options.chart_attribute_name = "@split_chart_id";
+        mesh = lagrange::anorigami::repack_mesh(std::move(mesh), anorigami_options);
+        return;
+    }
+#else
+    (void)use_anorigami;
+#endif
     lagrange::packing::RepackOptions repack_options;
+    repack_options.uv_attribute_name = resolved_uv_name;
     repack_options.chart_attribute_name = "@split_chart_id";
     lagrange::packing::repack_uv_charts(mesh, repack_options);
 }
@@ -199,6 +229,7 @@ struct DemoState
     // UI state
     bool uv_view = false;
     bool repacked = false;
+    bool use_anorigami = false;
 
     // Saved view state for each view mode
     struct SavedView
@@ -355,12 +386,16 @@ void user_callback(DemoState& state)
 
     if (state.has_coloring()) {
         ImGui::BeginDisabled(state.repacked);
+#ifdef LAGRANGE_WITH_ANORIGAMI
+        ImGui::Checkbox("Use Anorigami", &state.use_anorigami);
+#endif
         if (ImGui::Button("Repack UV Charts")) {
             state.repacked_mesh_original = state.mesh_original;
             repack_overlapping_charts(
                 state.repacked_mesh_original,
                 state.coloring_id,
-                state.uv_attribute_name);
+                state.uv_attribute_name,
+                state.use_anorigami);
             state.repacked_mesh_display = state.repacked_mesh_original;
             prepare_mesh_for_display(state.repacked_mesh_display);
             state.repacked = true;
@@ -395,6 +430,7 @@ int main(int argc, char** argv)
         bool gui = false;
         bool uv_view = false;
         bool repack = false;
+        bool use_anorigami = false;
         bool unflip = false;
         int log_level = 2;
     } args;
@@ -409,6 +445,12 @@ int main(int argc, char** argv)
     app.add_flag("--gui", args.gui, "Launch the Polyscope GUI to visualize results.");
     app.add_flag("--uv-view", args.uv_view, "Start in the 2D UV layout view (implies --gui).");
     app.add_flag("--repack", args.repack, "Repack UV charts per overlap color layer.");
+#ifdef LAGRANGE_WITH_ANORIGAMI
+    app.add_flag(
+        "--anorigami",
+        args.use_anorigami,
+        "Use Anorigami for UV repacking (--repack or GUI).");
+#endif
     app.add_flag(
         "--unflip",
         args.unflip,
@@ -491,13 +533,18 @@ int main(int argc, char** argv)
         state.mesh_name = lagrange::fs::path(args.input).stem().string();
         state.output_path = args.output;
         state.uv_view = args.uv_view;
+        state.use_anorigami = args.use_anorigami;
 
         register_view(state);
         polyscope::state::userCallback = [&]() { user_callback(state); };
         polyscope::show();
     } else {
         if (args.repack && result.overlap_coloring_id != lagrange::invalid_attribute_id()) {
-            repack_overlapping_charts(mesh, result.overlap_coloring_id, args.uv_attribute_name);
+            repack_overlapping_charts(
+                mesh,
+                result.overlap_coloring_id,
+                args.uv_attribute_name,
+                args.use_anorigami);
         }
         lagrange::logger().info("Saving result: {}", args.output);
         lagrange::io::save_mesh(args.output, mesh);

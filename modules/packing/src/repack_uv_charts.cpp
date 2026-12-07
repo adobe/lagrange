@@ -11,6 +11,7 @@
  */
 #include <lagrange/SurfaceMeshTypes.h>
 #include <lagrange/compute_uv_charts.h>
+#include <lagrange/disconnect_uv_charts.h>
 #include <lagrange/map_attribute.h>
 #include <lagrange/packing/api.h>
 #include <lagrange/packing/repack_uv_charts.h>
@@ -105,21 +106,20 @@ template <typename Scalar, typename Index>
 void repack_uv_charts(SurfaceMesh<Scalar, Index>& mesh, const RepackOptions& options)
 {
     // Compute or retrieve chart ids.
-    AttributeId chart_attr_id = invalid_attribute_id();
+    std::string_view chart_attr_name;
     if (options.chart_attribute_name.empty()) {
         UVChartOptions chart_options;
         chart_options.uv_attribute_name = options.uv_attribute_name;
         chart_options.output_attribute_name = "@patch_id";
         chart_options.connectivity_type = ConnectivityType::Vertex;
         compute_uv_charts(mesh, chart_options);
-        chart_attr_id = mesh.get_attribute_id(chart_options.output_attribute_name);
+        chart_attr_name = chart_options.output_attribute_name;
     } else {
         la_runtime_assert(
             mesh.has_attribute(options.chart_attribute_name),
             "Chart id attribute not found.");
-        chart_attr_id = mesh.get_attribute_id(options.chart_attribute_name);
+        chart_attr_name = options.chart_attribute_name;
     }
-    auto chart_ids = attribute_vector_view<Index>(mesh, chart_attr_id);
 
     // Extract UV mesh and dispatch based on UV scalar type.
     UVMeshOptions uv_options;
@@ -127,20 +127,38 @@ void repack_uv_charts(SurfaceMesh<Scalar, Index>& mesh, const RepackOptions& opt
     uv_options.element_types = UVMeshOptions::ElementTypes::All;
 
     using OtherScalar = std::conditional_t<std::is_same_v<Scalar, float>, double, float>;
-    if (uv_attribute_id<Scalar, Index, Scalar>(mesh, uv_options)) {
+    std::optional<AttributeId> resolved_uv_id =
+        uv_attribute_id<Scalar, Index, Scalar>(mesh, uv_options);
+    if (!resolved_uv_id) {
+        resolved_uv_id = uv_attribute_id<Scalar, Index, OtherScalar>(mesh, uv_options);
+    }
+    if (!resolved_uv_id) {
+        throw Error("repack_uv_charts: no suitable UV attribute found.");
+    }
+
+    // Disconnect indexed UV vertices shared by different charts before moving the charts.
+    // Non-indexed attributes are not supported by disconnect_uv_charts.
+    if (mesh.is_attribute_indexed(*resolved_uv_id)) {
+        DisconnectUVChartsOptions disconnect_opts;
+        disconnect_opts.uv_attribute_name = mesh.get_attribute_name(*resolved_uv_id);
+        disconnect_opts.chart_id_attribute_name = chart_attr_name;
+        disconnect_uv_charts(mesh, disconnect_opts);
+    }
+
+    auto chart_ids = attribute_vector_view<Index>(mesh, mesh.get_attribute_id(chart_attr_name));
+
+    if (mesh.template is_attribute_type<Scalar>(*resolved_uv_id)) {
         auto uv_mesh = uv_mesh_ref<Scalar, Index, Scalar>(mesh, uv_options);
         repack_uv_charts_impl<Scalar>(
             uv_mesh,
             {chart_ids.data(), static_cast<size_t>(chart_ids.size())},
             options);
-    } else if (uv_attribute_id<Scalar, Index, OtherScalar>(mesh, uv_options)) {
+    } else {
         auto uv_mesh = uv_mesh_ref<Scalar, Index, OtherScalar>(mesh, uv_options);
         repack_uv_charts_impl<OtherScalar>(
             uv_mesh,
             {chart_ids.data(), static_cast<size_t>(chart_ids.size())},
             options);
-    } else {
-        throw Error("repack_uv_charts: no suitable UV attribute found.");
     }
 }
 

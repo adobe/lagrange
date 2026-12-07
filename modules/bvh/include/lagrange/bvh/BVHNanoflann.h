@@ -118,9 +118,11 @@ public:
         nanoflann::SearchParameters params(
             0, // Epsilon, should be 0.
             true); // Sort result by distance.
-        m_tree->index_->radiusSearch(p.data(), radius * radius, output, params);
+        const auto num_neighbors =
+            m_tree->index_->radiusSearch(p.data(), radius * radius, output, params);
+        la_debug_assert(output.size() == num_neighbors);
 
-        r.reserve(output.size());
+        r.reserve(num_neighbors);
         for (const auto& entry : output) {
             ClosestPoint cp;
             cp.closest_vertex_idx = (Index)entry.first;

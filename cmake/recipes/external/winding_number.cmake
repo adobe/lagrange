@@ -26,7 +26,7 @@ block()
     CPMAddPackage(
         NAME WindingNumber
         GITHUB_REPOSITORY jdumas/WindingNumber
-        GIT_TAG 81443613dd2ab66000249401f10589f9794dc048
+        GIT_TAG f997f20f05cb7537c1d8baaf323ad2b5a87b01b0
     )
 endblock()
 

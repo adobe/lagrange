@@ -31,7 +31,7 @@
 # set(CMAKE_CXX_COMPILER "/usr/local/opt/llvm/bin/clang++" CACHE STRING "C++ compiler")
 
 # Set deployment platform for macOS
-# set(CMAKE_OSX_DEPLOYMENT_TARGET 12.0 CACHE STRING "macOS deployment target")
+# set(CMAKE_OSX_DEPLOYMENT_TARGET 14.0 CACHE STRING "macOS deployment target")
 
 # Compile universal binaries on macOS
 # set(CMAKE_OSX_ARCHITECTURES "arm64;x86_64" CACHE STRING "macOS architectures")
@@ -61,7 +61,6 @@
 # option(LAGRANGE_MODULE_POLYDDG        "Build module lagrange::polyddg"        ON)
 # option(LAGRANGE_MODULE_POLYSCOPE      "Build module lagrange::polyscope"      ON)
 # option(LAGRANGE_MODULE_PRIMITIVE      "Build module lagrange::primitive"      ON)
-# option(LAGRANGE_MODULE_PYTHON         "Build module lagrange::python"         ON)
 # option(LAGRANGE_MODULE_RAYCASTING     "Build module lagrange::raycasting"     ON)
 # option(LAGRANGE_MODULE_REMESHING_IM   "Build module lagrange::remeshing_im"   ON)
 # option(LAGRANGE_MODULE_SAMPLING       "Build module lagrange::sampling"       ON)
@@ -77,6 +76,7 @@
 
 # General options
 # option(LAGRANGE_BINDINGS_JS        "Build JavaScript/WebAssembly bindings"                OFF)
+# option(LAGRANGE_BINDINGS_PYTHON    "Build Python bindings"                                ON)
 # option(LAGRANGE_COMPILE_TESTS      "Enable compilation tests"                             ON)
 # option(LAGRANGE_DOCUMENTATION      "Build Doxygen documentation"                          ON)
 # option(LAGRANGE_EXAMPLES           "Build all examples"                                   ON)
@@ -94,7 +94,6 @@
 # option(LAGRANGE_USE_PCH              "Enable precompiled headers"                           ON)
 # option(LAGRANGE_USE_WASM_EXCEPTIONS  "Use -fwasm-exception flag with Emscripten"            OFF)
 # option(LAGRANGE_WITH_ASSIMP          "Add assimp functionality to lagrange::io"             ON)
-# option(LAGRANGE_WITH_ONETBB          "Build Lagrange with OneTBB 2021 rather than TBB 2020" ON)
 # option(LAGRANGE_WITH_TRACY           "Build tracy client with Lagrange"                     ON)
 
 # Non-boolean options

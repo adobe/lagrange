@@ -77,7 +77,7 @@ if(LAGRANGE_TOPLEVEL_PROJECT AND
     is_using_classical_linker AND
     NOT DEFINED CMAKE_CXX_VISIBILITY_PRESET
 )
-    # Currently, OneTBB cannot be built with hidden visibility (TBB 2020 has a similar issue):
+    # Currently, oneTBB cannot be built with hidden visibility:
     # https://github.com/oneapi-src/oneTBB/issues/713
     # https://github.com/oneapi-src/oneTBB/pull/1114
     # message(WARNING

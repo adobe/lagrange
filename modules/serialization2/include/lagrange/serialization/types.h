@@ -28,7 +28,8 @@ struct SerializeOptions
     int compression_level = 3;
 
     /// Number of zstd compression threads. 0 = automatic, 1 = single-threaded. >1 = passed to
-    /// ZSTD_c_nbWorkers. On Emscripten, this setting is ignored (always single-threaded).
+    /// ZSTD_c_nbWorkers. This setting is ignored (always single-threaded) on Emscripten and when
+    /// zstd is built without multithreading support (e.g. on Android).
     unsigned num_threads = 0;
 };
 
