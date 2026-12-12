@@ -42,10 +42,12 @@ jobs:
       matrix:
         include:
           # Linux release builds exercise tests disabled in Debug mode, and ASan also enables LSan.
-          - { os: ubuntu-24.04, compiler: gcc,  config: RelWithDebInfo, sanitizer: Address, split_debug: ON }
-          - { os: ubuntu-24.04, compiler: gcc,  config: RelWithDebInfo, sanitizer: Thread }
-          - { os: ubuntu-24.04, compiler: llvm, config: Debug,          sanitizer: Address }
-          - { os: ubuntu-24.04, compiler: llvm, config: Debug,          sanitizer: Thread }
+          # Clang builds optimized sanitizer code with much less memory than GCC, which runs out of
+          # memory on the 16 GB runners at -O2.
+          - { os: ubuntu-24.04, compiler: llvm, config: RelWithDebInfo, sanitizer: Address, split_debug: ON }
+          - { os: ubuntu-24.04, compiler: llvm, config: RelWithDebInfo, sanitizer: Thread }
+          - { os: ubuntu-24.04, compiler: gcc,  config: Debug,          sanitizer: Address }
+          - { os: ubuntu-24.04, compiler: gcc,  config: Debug,          sanitizer: Thread }
 
           # Keep AppleClang release coverage on Intel and ASan/TSan coverage on Apple Silicon.
           - { os: macos-15-intel, compiler: apple, config: RelWithDebInfo, sanitizer: Address }
@@ -91,7 +93,7 @@ jobs:
           df -h
 
       - name: Set swap space
-        if: runner.os == 'Linux' && matrix.compiler == 'gcc' && matrix.config == 'RelWithDebInfo'
+        if: runner.os == 'Linux'
         uses: pierotofy/set-swap-space@fc79b3f67fa8a838184ce84a674ca12238d2c761 # post-v1.0: missing-swapfile fix
         with:
           swap-size-gb: 16
