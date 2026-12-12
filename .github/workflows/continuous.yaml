@@ -44,15 +44,7 @@ jobs:
           # Linux release builds exercise tests disabled in Debug mode, and ASan also enables LSan.
           - { os: ubuntu-24.04, compiler: gcc,  config: RelWithDebInfo, sanitizer: Address, split_debug: ON }
           - { os: ubuntu-24.04, compiler: gcc,  config: RelWithDebInfo, sanitizer: Thread }
-          - { os: ubuntu-24.04, compiler: llvm, config: Debug,          sanitizer: Address }
-          - { os: ubuntu-24.04, compiler: llvm, config: Debug,          sanitizer: Thread }
-
-          # Keep AppleClang release coverage on Intel and ASan/TSan coverage on Apple Silicon.
-          - { os: macos-15-intel, compiler: apple, config: RelWithDebInfo, sanitizer: Address }
-          - { os: macos-15,       compiler: apple, config: RelWithDebInfo, sanitizer: Address }
-          - { os: macos-15,       compiler: apple, config: RelWithDebInfo, sanitizer: Thread }
-          - { os: macos-15,       compiler: llvm,  config: Debug,          sanitizer: Address }
-          - { os: macos-15,       compiler: llvm,  config: Debug,          sanitizer: Thread }
+          # TEMP(ci-memory): other Unix jobs are disabled while testing; drop this commit before merging.
     steps:
       - name: Free Disk Space (Linux)
         if: runner.os == 'Linux'
@@ -258,6 +250,8 @@ jobs:
         timeout-minutes: 240
         env:
           CCACHE_PREFIX: ${{ github.workspace }}/.github/scripts/record_peak_rss.py
+          # TEMP(ci-memory): recompile every file so each one is measured.
+          CCACHE_RECACHE: "1"
           LAGRANGE_BUILD_MEMORY_LOG: ${{ runner.temp }}/build-memory/commands.jsonl
           NINJA_STATUS: "[%f/%t, %r running] "
         run: >-
@@ -301,6 +295,8 @@ jobs:
   ####################
 
   Windows:
+    # TEMP(ci-memory): disabled while testing Linux build memory; drop this commit before merging.
+    if: false
     name: ${{ matrix.os }} (${{ matrix.config }})
     runs-on: ${{ matrix.os }}
     env:
