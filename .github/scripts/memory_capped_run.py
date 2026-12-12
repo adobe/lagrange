@@ -42,6 +42,8 @@ GIB = 1024 * MIB
 SIZE_UNITS = {"": 1, "K": 1024, "M": MIB, "G": GIB}
 PROCESS_THRESHOLD = 256 * MIB  # Only track processes at least this large.
 SOURCE_SUFFIXES = (".c", ".cc", ".cpp", ".cxx", ".c++", ".C")
+# cc1plus options whose value can end in a source suffix (e.g. -dumpbase-ext .cpp).
+VALUE_OPTIONS = {"-o", "-dumpbase", "-dumpbase-ext", "-dumpdir", "-auxbase", "-auxbase-strip"}
 
 
 def parse_size(text):
@@ -128,14 +130,22 @@ def describe_process(pid):
     except (OSError, ValueError, IndexError):
         return None
     args = [arg.decode(errors="replace") for arg in args if arg]
-    target = None
-    if comm == "cc1plus" or comm == "cc1":
+    return rss, comm, process_target(comm, args)
+
+
+def process_target(comm, args):
+    """Name what a compiler or linker process is working on."""
+    if comm in ("cc1plus", "cc1"):
         # cc1plus writes a temporary assembly file; the source file identifies the TU.
-        sources = [arg for arg in args if arg.endswith(SOURCE_SUFFIXES) and arg[:1] != "-"]
-        target = sources[-1] if sources else None
-    elif "-o" in args[:-1]:
-        target = args[args.index("-o") + 1]
-    return rss, comm, target
+        sources = [
+            arg
+            for previous, arg in zip([""] + args, args)
+            if arg.endswith(SOURCE_SUFFIXES) and arg[:1] != "-" and previous not in VALUE_OPTIONS
+        ]
+        return sources[0] if sources else None
+    if "-o" in args[:-1]:
+        return args[args.index("-o") + 1]
+    return None
 
 
 class Sampler(threading.Thread):
