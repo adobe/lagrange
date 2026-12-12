@@ -42,17 +42,11 @@ jobs:
       matrix:
         include:
           # Linux release builds exercise tests disabled in Debug mode, and ASan also enables LSan.
-          - { os: ubuntu-24.04, compiler: gcc,  config: RelWithDebInfo, sanitizer: Address, split_debug: ON }
-          - { os: ubuntu-24.04, compiler: gcc,  config: RelWithDebInfo, sanitizer: Thread }
-          - { os: ubuntu-24.04, compiler: llvm, config: Debug,          sanitizer: Address }
-          - { os: ubuntu-24.04, compiler: llvm, config: Debug,          sanitizer: Thread }
-
-          # Keep AppleClang release coverage on Intel and ASan/TSan coverage on Apple Silicon.
-          - { os: macos-15-intel, compiler: apple, config: RelWithDebInfo, sanitizer: Address }
-          - { os: macos-15,       compiler: apple, config: RelWithDebInfo, sanitizer: Address }
-          - { os: macos-15,       compiler: apple, config: RelWithDebInfo, sanitizer: Thread }
-          - { os: macos-15,       compiler: llvm,  config: Debug,          sanitizer: Address }
-          - { os: macos-15,       compiler: llvm,  config: Debug,          sanitizer: Thread }
+          # GCC uses line-table debug info (-g1): sanitizer traces keep file:line and inlined frames,
+          # while the heaviest files need 20-33% less memory to compile on the 16 GB runners.
+          - { os: ubuntu-24.04, compiler: gcc,  config: RelWithDebInfo, sanitizer: Address, debug_info: line-tables, split_debug: ON }
+          - { os: ubuntu-24.04, compiler: gcc,  config: RelWithDebInfo, sanitizer: Thread,  debug_info: line-tables }
+          # TEMP(ci-memory): other Unix jobs are disabled while testing; drop this commit before merging.
     steps:
       - name: Free Disk Space (Linux)
         if: runner.os == 'Linux'
@@ -136,6 +130,36 @@ jobs:
       - name: Install Ninja
         uses: seanmiddleditch/gha-setup-ninja@3b1f8f94a2f8254bd26914c4ab9474d4f0015f67 # v6
 
+      # TEMP(ci-memory): fail within seconds if the memory cap cannot be set up, instead of after
+      # the Embree and OpenVDB steps. Drop before merging.
+      - name: Check memory-capped runs (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          cat > "$RUNNER_TEMP/alloc.py" <<'EOF'
+          buffer = bytearray(1536 * 1024**2)
+          for offset in range(0, len(buffer), 4096):
+              buffer[offset] = 1
+          EOF
+          capped=".github/scripts/memory_capped_run.py --memory-max 1G --interval 0.2"
+          echo "::group::1.5 GiB under a 1 GiB cap with swap: expect success and swap use"
+          python3 $capped --report-dir "$RUNNER_TEMP/smoke-swap" -- python3 "$RUNNER_TEMP/alloc.py"
+          python3 .github/scripts/summarize_build_memory.py "$RUNNER_TEMP/smoke-swap" --title swap
+          echo "::endgroup::"
+          echo "::group::1.5 GiB under a 1 GiB cap without swap: expect an OOM kill (exit 137)"
+          status=0
+          python3 $capped --swap-max 0 --report-dir "$RUNNER_TEMP/smoke-oom" -- python3 "$RUNNER_TEMP/alloc.py" || status=$?
+          python3 .github/scripts/summarize_build_memory.py "$RUNNER_TEMP/smoke-oom" --title oom
+          echo "::endgroup::"
+          test "$status" -eq 137
+          python3 - <<'EOF'
+          import json, os
+          swap = json.load(open(os.path.expandvars("$RUNNER_TEMP/smoke-swap/cgroup.json")))
+          oom = json.load(open(os.path.expandvars("$RUNNER_TEMP/smoke-oom/cgroup.json")))
+          assert swap["exit_status"] == 0 and swap["memory_swap_peak_bytes"] > 0, swap
+          assert oom["memory_events"]["oom_kill"] >= 1, oom
+          print("memory cap works: swap peak", swap["memory_swap_peak_bytes"], "bytes, OOM kill seen")
+          EOF
+
       - name: Install mold
         uses: rui314/setup-mold@10ca16bf91dc22e05ebdc935cad9c75ea248f621 # v1
 
@@ -200,8 +224,23 @@ jobs:
         uses: SimenB/github-actions-cpu-cores@97330871fe1b7d3529392ea000e3d2c4b357e403 # v3
         id: cpu-cores
 
+      - name: Record link memory (Linux)
+        if: runner.os == 'Linux'
+        # CMake reads these at configure time. Compiles are recorded through CCACHE_PREFIX below.
+        run: |
+          launcher="$GITHUB_WORKSPACE/.github/scripts/record_peak_rss.py"
+          echo "CMAKE_C_LINKER_LAUNCHER=$launcher" >> "$GITHUB_ENV"
+          echo "CMAKE_CXX_LINKER_LAUNCHER=$launcher" >> "$GITHUB_ENV"
+
       - name: Configure
         run: |
+          extra_args=()
+          if [[ "${{ matrix.debug_info }}" == line-tables ]]; then
+            extra_args+=(
+              -DCMAKE_C_FLAGS_RELWITHDEBINFO="-O2 -g1 -DNDEBUG"
+              -DCMAKE_CXX_FLAGS_RELWITHDEBINFO="-O2 -g1 -DNDEBUG"
+            )
+          fi
           cmake --version
           cmake -B ${{ env.build_dir }} -S . -G Ninja \
             -DCMAKE_BUILD_TYPE=${{ matrix.config }} \
@@ -216,7 +255,8 @@ jobs:
             -DLAGRANGE_POLYSCOPE_MOCK_BACKEND=ON \
             -DLAGRANGE_USE_SPLIT_DEBUG_INFO=${{ matrix.split_debug }} \
             -DEMBREE_MAX_ISA=${{ env.embree_max_isa }} \
-            -DUSE_SANITIZER="${{ matrix.sanitizer }}"
+            -DUSE_SANITIZER="${{ matrix.sanitizer }}" \
+            "${extra_args[@]}"
 
       - name: Build Embree
         if: runner.os == 'Linux' || matrix.compiler == 'llvm'
@@ -239,13 +279,47 @@ jobs:
           df -h
 
       - name: Build
+        if: runner.os != 'Linux'
         run: cmake --build ${{ env.build_dir }} -j ${{ steps.cpu-cores.outputs.count }}
+
+      - name: Build (Linux, memory-capped)
+        if: runner.os == 'Linux'
+        # Cap the build below physical RAM so the runner keeps enough memory to stay connected.
+        # An oversubscribed build then swaps or is OOM-killed inside its own cgroup, and the
+        # report below shows how much memory each command and the whole build needed.
+        timeout-minutes: 240
+        env:
+          CCACHE_PREFIX: ${{ github.workspace }}/.github/scripts/record_peak_rss.py
+          # TEMP(ci-memory): recompile every file so each one is measured.
+          CCACHE_RECACHE: "1"
+          LAGRANGE_BUILD_MEMORY_LOG: ${{ runner.temp }}/build-memory/commands.jsonl
+          NINJA_STATUS: "[%f/%t, %r running] "
+        run: >-
+          python3 .github/scripts/memory_capped_run.py
+          --report-dir "$RUNNER_TEMP/build-memory"
+          --
+          cmake --build ${{ env.build_dir }} -j ${{ steps.cpu-cores.outputs.count }}
 
       - name: Show disk space
         if: always()
         run: |
           echo "disk usage:"
           df -h
+
+      - name: Report build memory (Linux)
+        if: always() && runner.os == 'Linux'
+        run: >-
+          python3 .github/scripts/summarize_build_memory.py "$RUNNER_TEMP/build-memory"
+          --title "Build memory: ${{ matrix.os }} (${{ matrix.compiler }}, ${{ matrix.config }}, ${{ matrix.sanitizer }}Sanitizer)"
+          | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload build memory report (Linux)
+        if: always() && runner.os == 'Linux'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: build-memory-${{ matrix.os }}-${{ matrix.compiler }}-${{ matrix.config }}-${{ matrix.sanitizer }}
+          path: ${{ runner.temp }}/build-memory
+          if-no-files-found: warn
 
       - name: Tests
         run: cd ${{ env.build_dir }}; ctest --output-on-failure -j ${{ steps.cpu-cores.outputs.count }}
@@ -261,6 +335,8 @@ jobs:
   ####################
 
   Windows:
+    # TEMP(ci-memory): disabled while testing Linux build memory; drop this commit before merging.
+    if: false
     name: ${{ matrix.os }} (${{ matrix.config }})
     runs-on: ${{ matrix.os }}
     env:
