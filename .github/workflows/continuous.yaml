@@ -42,8 +42,10 @@ jobs:
       matrix:
         include:
           # Linux release builds exercise tests disabled in Debug mode, and ASan also enables LSan.
-          - { os: ubuntu-24.04, compiler: gcc,  config: RelWithDebInfo, sanitizer: Address, split_debug: ON }
-          - { os: ubuntu-24.04, compiler: gcc,  config: RelWithDebInfo, sanitizer: Thread }
+          # GCC uses line-table debug info (-g1): sanitizer traces keep file:line and inlined frames,
+          # while the heaviest files need 20-33% less memory to compile on the 16 GB runners.
+          - { os: ubuntu-24.04, compiler: gcc,  config: RelWithDebInfo, sanitizer: Address, debug_info: line-tables, split_debug: ON }
+          - { os: ubuntu-24.04, compiler: gcc,  config: RelWithDebInfo, sanitizer: Thread,  debug_info: line-tables }
           # TEMP(ci-memory): other Unix jobs are disabled while testing; drop this commit before merging.
     steps:
       - name: Free Disk Space (Linux)
@@ -232,6 +234,13 @@ jobs:
 
       - name: Configure
         run: |
+          extra_args=()
+          if [[ "${{ matrix.debug_info }}" == line-tables ]]; then
+            extra_args+=(
+              -DCMAKE_C_FLAGS_RELWITHDEBINFO="-O2 -g1 -DNDEBUG"
+              -DCMAKE_CXX_FLAGS_RELWITHDEBINFO="-O2 -g1 -DNDEBUG"
+            )
+          fi
           cmake --version
           cmake -B ${{ env.build_dir }} -S . -G Ninja \
             -DCMAKE_BUILD_TYPE=${{ matrix.config }} \
@@ -246,7 +255,8 @@ jobs:
             -DLAGRANGE_POLYSCOPE_MOCK_BACKEND=ON \
             -DLAGRANGE_USE_SPLIT_DEBUG_INFO=${{ matrix.split_debug }} \
             -DEMBREE_MAX_ISA=${{ env.embree_max_isa }} \
-            -DUSE_SANITIZER="${{ matrix.sanitizer }}"
+            -DUSE_SANITIZER="${{ matrix.sanitizer }}" \
+            "${extra_args[@]}"
 
       - name: Build Embree
         if: runner.os == 'Linux' || matrix.compiler == 'llvm'
