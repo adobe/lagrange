@@ -48,7 +48,7 @@ jobs:
           - { os: ubuntu-24.04, compiler: gcc,  config: Debug,          sanitizer: Thread }
 
           # Keep AppleClang release coverage on Intel and ASan/TSan coverage on Apple Silicon.
-          - { os: macos-15-intel, compiler: apple, config: RelWithDebInfo, sanitizer: Address }
+          - { os: macos-26-intel, compiler: apple, config: RelWithDebInfo, sanitizer: Address }
           - { os: macos-15,       compiler: apple, config: RelWithDebInfo, sanitizer: Address }
           - { os: macos-15,       compiler: apple, config: RelWithDebInfo, sanitizer: Thread }
           - { os: macos-15,       compiler: llvm,  config: Debug,          sanitizer: Address }
@@ -176,13 +176,7 @@ jobs:
           verbose: 1
 
       - name: Setup Xcode version
-        if: matrix.os == 'macos-15-intel'
-        uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1
-        with:
-          xcode-version: '16.4'
-
-      - name: Setup Xcode version
-        if: matrix.os == 'macos-15'
+        if: runner.os == 'macOS'
         uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1
         with:
           xcode-version: '26.0.1'
