@@ -128,6 +128,36 @@ jobs:
       - name: Install Ninja
         uses: seanmiddleditch/gha-setup-ninja@3b1f8f94a2f8254bd26914c4ab9474d4f0015f67 # v6
 
+      # TEMP(ci-memory): fail within seconds if the memory cap cannot be set up, instead of after
+      # the Embree and OpenVDB steps. Drop before merging.
+      - name: Check memory-capped runs (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          cat > "$RUNNER_TEMP/alloc.py" <<'EOF'
+          buffer = bytearray(1536 * 1024**2)
+          for offset in range(0, len(buffer), 4096):
+              buffer[offset] = 1
+          EOF
+          capped=".github/scripts/memory_capped_run.py --memory-max 1G --interval 0.2"
+          echo "::group::1.5 GiB under a 1 GiB cap with swap: expect success and swap use"
+          python3 $capped --report-dir "$RUNNER_TEMP/smoke-swap" -- python3 "$RUNNER_TEMP/alloc.py"
+          python3 .github/scripts/summarize_build_memory.py "$RUNNER_TEMP/smoke-swap" --title swap
+          echo "::endgroup::"
+          echo "::group::1.5 GiB under a 1 GiB cap without swap: expect an OOM kill (exit 137)"
+          status=0
+          python3 $capped --swap-max 0 --report-dir "$RUNNER_TEMP/smoke-oom" -- python3 "$RUNNER_TEMP/alloc.py" || status=$?
+          python3 .github/scripts/summarize_build_memory.py "$RUNNER_TEMP/smoke-oom" --title oom
+          echo "::endgroup::"
+          test "$status" -eq 137
+          python3 - <<'EOF'
+          import json, os
+          swap = json.load(open(os.path.expandvars("$RUNNER_TEMP/smoke-swap/cgroup.json")))
+          oom = json.load(open(os.path.expandvars("$RUNNER_TEMP/smoke-oom/cgroup.json")))
+          assert swap["exit_status"] == 0 and swap["memory_swap_peak_bytes"] > 0, swap
+          assert oom["memory_events"]["oom_kill"] >= 1, oom
+          print("memory cap works: swap peak", swap["memory_swap_peak_bytes"], "bytes, OOM kill seen")
+          EOF
+
       - name: Install mold
         uses: rui314/setup-mold@10ca16bf91dc22e05ebdc935cad9c75ea248f621 # v1
 
