@@ -46,3 +46,10 @@ if(TARGET OpenVDB::nanovdb)
     target_link_libraries(grid_viewer OpenVDB::nanovdb)
     target_compile_definitions(grid_viewer PRIVATE NANOVDB_ENABLED)
 endif()
+
+# Each example instantiates large parts of OpenVDB in one translation unit. With GCC sanitizers
+# in RelWithDebInfo, each needs 3-5 GiB to compile. They become ready at the same time near the
+# end of the build, and compiling all four at once exhausted the 16 GB GitHub Actions runners.
+foreach(example IN ITEMS voxelize_cli voxelize_gui fill_with_spheres grid_viewer)
+    lagrange_use_heavy_compile_pool(${example})
+endforeach()
