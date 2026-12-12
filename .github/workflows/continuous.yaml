@@ -200,6 +200,14 @@ jobs:
         uses: SimenB/github-actions-cpu-cores@97330871fe1b7d3529392ea000e3d2c4b357e403 # v3
         id: cpu-cores
 
+      - name: Record link memory (Linux)
+        if: runner.os == 'Linux'
+        # CMake reads these at configure time. Compiles are recorded through CCACHE_PREFIX below.
+        run: |
+          launcher="$GITHUB_WORKSPACE/.github/scripts/record_peak_rss.py"
+          echo "CMAKE_C_LINKER_LAUNCHER=$launcher" >> "$GITHUB_ENV"
+          echo "CMAKE_CXX_LINKER_LAUNCHER=$launcher" >> "$GITHUB_ENV"
+
       - name: Configure
         run: |
           cmake --version
@@ -239,13 +247,45 @@ jobs:
           df -h
 
       - name: Build
+        if: runner.os != 'Linux'
         run: cmake --build ${{ env.build_dir }} -j ${{ steps.cpu-cores.outputs.count }}
+
+      - name: Build (Linux, memory-capped)
+        if: runner.os == 'Linux'
+        # Cap the build below physical RAM so the runner keeps enough memory to stay connected.
+        # An oversubscribed build then swaps or is OOM-killed inside its own cgroup, and the
+        # report below shows how much memory each command and the whole build needed.
+        timeout-minutes: 240
+        env:
+          CCACHE_PREFIX: ${{ github.workspace }}/.github/scripts/record_peak_rss.py
+          LAGRANGE_BUILD_MEMORY_LOG: ${{ runner.temp }}/build-memory/commands.jsonl
+          NINJA_STATUS: "[%f/%t, %r running] "
+        run: >-
+          python3 .github/scripts/memory_capped_run.py
+          --report-dir "$RUNNER_TEMP/build-memory"
+          --
+          cmake --build ${{ env.build_dir }} -j ${{ steps.cpu-cores.outputs.count }}
 
       - name: Show disk space
         if: always()
         run: |
           echo "disk usage:"
           df -h
+
+      - name: Report build memory (Linux)
+        if: always() && runner.os == 'Linux'
+        run: >-
+          python3 .github/scripts/summarize_build_memory.py "$RUNNER_TEMP/build-memory"
+          --title "Build memory: ${{ matrix.os }} (${{ matrix.compiler }}, ${{ matrix.config }}, ${{ matrix.sanitizer }}Sanitizer)"
+          | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload build memory report (Linux)
+        if: always() && runner.os == 'Linux'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: build-memory-${{ matrix.os }}-${{ matrix.compiler }}-${{ matrix.config }}-${{ matrix.sanitizer }}
+          path: ${{ runner.temp }}/build-memory
+          if-no-files-found: warn
 
       - name: Tests
         run: cd ${{ env.build_dir }}; ctest --output-on-failure -j ${{ steps.cpu-cores.outputs.count }}
