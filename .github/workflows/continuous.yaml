@@ -42,8 +42,6 @@ jobs:
       matrix:
         include:
           # Linux release builds exercise tests disabled in Debug mode, and ASan also enables LSan.
-          # Clang builds optimized sanitizer code with much less memory than GCC, which runs out of
-          # memory on the 16 GB runners at -O2.
           - { os: ubuntu-24.04, compiler: llvm, config: RelWithDebInfo, sanitizer: Address, split_debug: ON }
           - { os: ubuntu-24.04, compiler: llvm, config: RelWithDebInfo, sanitizer: Thread }
           - { os: ubuntu-24.04, compiler: gcc,  config: Debug,          sanitizer: Address, split_debug: ON }
