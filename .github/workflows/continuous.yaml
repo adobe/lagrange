@@ -154,6 +154,8 @@ jobs:
               echo "CXX=clang++" >> $GITHUB_ENV
             fi
             sudo apt-get install -y xorg-dev
+            # Start the user's systemd manager, used by `systemd-run --user` in the Build step.
+            sudo loginctl enable-linger "$USER"
 
       - name: Dependencies (macOS)
         if: runner.os == 'macOS'
@@ -237,7 +239,16 @@ jobs:
           df -h
 
       - name: Build
+        if: runner.os != 'Linux'
         run: cmake --build ${{ env.build_dir }} -j ${{ steps.cpu-cores.outputs.count }}
+
+      - name: Build (Linux)
+        if: runner.os == 'Linux'
+        # Cap the build at 85% of RAM so it can't starve the runner process.
+        run: >-
+          XDG_RUNTIME_DIR=/run/user/$(id -u)
+          systemd-run --user --scope --quiet -p MemoryMax=85% --
+          cmake --build ${{ env.build_dir }} -j ${{ steps.cpu-cores.outputs.count }}
 
       - name: Show disk space
         if: always()
