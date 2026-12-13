@@ -37,6 +37,8 @@ jobs:
     runs-on: ${{ matrix.os }}
     env:
       CCACHE_COMPRESSLEVEL: 5
+      # On macOS, /usr/bin/c++ is an xcrun shim that stays the same across Xcode versions.
+      CCACHE_COMPILERCHECK: "%compiler% -v"
     strategy:
       fail-fast: false
       matrix:
