@@ -46,3 +46,8 @@ if(TARGET OpenVDB::nanovdb)
     target_link_libraries(grid_viewer OpenVDB::nanovdb)
     target_compile_definitions(grid_viewer PRIVATE NANOVDB_ENABLED)
 endif()
+
+# Each example needs up to 4 GiB to compile with sanitizers; don't compile all four at once.
+foreach(example IN ITEMS voxelize_cli voxelize_gui fill_with_spheres grid_viewer)
+    lagrange_use_heavy_compile_pool(${example})
+endforeach()
